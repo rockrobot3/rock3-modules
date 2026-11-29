@@ -23,7 +23,7 @@ mod caps;
 
 /// 启动自述：四面 SURFACE 链式打印（装配段原序逐字沿用）。
 pub(crate) fn rr3_sense_surface() {
-    eprintln!("rr3-sense 0.0.1 (M3 实装)");
+    eprintln!("rr3-sense {} (M3 实装)", rr_ipc::rr3_build_version());
     for line in crate::capture::SURFACE
         .iter()
         .copied()

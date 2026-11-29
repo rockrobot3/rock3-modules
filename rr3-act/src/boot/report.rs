@@ -4,7 +4,10 @@
 /// 启动自述：模块名/版本行 + 四个原子件的 SURFACE 行（装配层调用，文案逐字不变）。
 pub(crate) fn rr3_act_banner() {
     use crate::{led, reflex, relay, servo};
-    eprintln!("rr3-act 0.0.1 (0.0.2 T4a 实装, 0.0.3 T3 意图执行)");
+    eprintln!(
+        "rr3-act {} (0.0.2 T4a 实装, 0.0.3 T3 意图执行)",
+        rr_ipc::rr3_build_version()
+    );
     for line in servo::SURFACE
         .iter()
         .copied()

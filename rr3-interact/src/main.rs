@@ -38,7 +38,7 @@ fn main() {
 /// 装配序列（自原 composite.rs `rr3_interact_run` 迁入，打印序列逐字不变）。
 fn rr3_interact_run() -> Result<(), String> {
     // 启动自述保留骨架的 SURFACE 行：架构面"这个模块管什么"的一行说明
-    eprintln!("rr3-interact 0.0.1 (M3 实装)");
+    eprintln!("rr3-interact {} (M3 实装)", rr_ipc::rr3_build_version());
     for line in face::SURFACE
         .iter()
         .copied()

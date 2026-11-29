@@ -243,7 +243,7 @@ fn rr3_period_floor(key: &str, sect_name: &str, raw: u64) -> u64 {
 /// 启动自述：模块名/版本行 + 电源面两原子件的 SURFACE 行（装配层调用）。
 pub(crate) fn rr3_power_banner() {
     use crate::{battery, charger};
-    eprintln!("rr3-power 0.0.1 (0.0.2 T4b 实装)");
+    eprintln!("rr3-power {} (0.0.2 T4b 实装)", rr_ipc::rr3_build_version());
     for line in battery::SURFACE
         .iter()
         .copied()

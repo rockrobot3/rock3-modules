@@ -21,7 +21,10 @@ use crate::wifi::{Rr3LinkCfg, Rr3Provision};
 
 /// 启动自述：三面 SURFACE 链式打印（装配段原序逐字沿用）。
 pub(crate) fn rr3_conn_surface() {
-    eprintln!("rr3-connect 0.0.1 (0.0.2 T4c 实装)");
+    eprintln!(
+        "rr3-connect {} (0.0.2 T4c 实装)",
+        rr_ipc::rr3_build_version()
+    );
     for line in crate::wifi::SURFACE
         .iter()
         .copied()
