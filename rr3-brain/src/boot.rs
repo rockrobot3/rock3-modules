@@ -91,21 +91,27 @@ const RR3_CFG_TIMEOUT_MAX_S: f64 = 3600.0;
 /// 对位 composite.py `dialog_cfg.get("max_utterance_ms", 8000)`）
 pub(crate) const RR3_DIALOG_MAX_UTTERANCE_DEFAULT_MS: i64 = 8000;
 
+mod model;
 mod wake;
+pub(crate) use model::{rr3_base_url_check, rr3_brain_model_row};
 pub(crate) use wake::Rr3WakeCfg;
 use wake::*;
 
 // ---------- 文档树下钻助手（点名文案与 power/sense 同款中文形状） ----------
 
 /// 取 `[rr3-brain.<sect>]` 段（缺段点名拒）。
-fn rr3_brain_sect<'a>(doc: &'a Value, sect: &str) -> Result<&'a Value, String> {
+pub(super) fn rr3_brain_sect<'a>(doc: &'a Value, sect: &str) -> Result<&'a Value, String> {
     doc.get("rr3-brain")
         .and_then(|b| b.get(sect))
         .ok_or_else(|| format!("config 缺 [rr3-brain.{sect}] 段"))
 }
 
 /// 段内字符串键（缺键/非串点名拒）。
-fn rr3_req_str<'a>(sect: &'a Value, sect_name: &str, key: &str) -> Result<&'a str, String> {
+pub(super) fn rr3_req_str<'a>(
+    sect: &'a Value,
+    sect_name: &str,
+    key: &str,
+) -> Result<&'a str, String> {
     sect.get(key)
         .and_then(Value::as_str)
         .ok_or_else(|| format!("config [rr3-brain.{sect_name}] 缺 {key}（字符串）"))
@@ -148,203 +154,6 @@ pub(crate) fn rr3_py_float_repr(x: f64) -> String {
     } else {
         format!("{x}")
     }
-}
-
-/// 模型行 `base_url` 语义（ADR-0023）：**完整 OpenAI 兼容 API 根**（含版本段），
-/// 客户端只追加 `/chat/completions`。各厂商版本段各写各的——DeepSeek
-/// `https://api.deepseek.com/v1`、GLM `https://open.bigmodel.cn/api/paas/v4`、
-/// Qwen `https://dashscope.aliyuncs.com/compatible-mode/v1`——**不按主机名猜**，
-/// 否则就是换了个方式的厂商绑定。
-///
-/// cloud 段 fallback 路径的 `cloud.base_url` 是主机根（ASR/TTS 的
-/// `{base}/v1/audio/*` 同源消费），此处补成完整根：路径为空补 `/v1`，已有路径原样。
-fn rr3_model_api_root(host_or_root: &str) -> String {
-    let s = host_or_root.trim().trim_end_matches('/');
-    if s.is_empty() {
-        return String::new();
-    }
-    let has_path = rr3_root_has_path(s);
-    if has_path {
-        s.to_string()
-    } else {
-        format!("{s}/v1")
-    }
-}
-
-/// 根串是否已含路径（`scheme://host` 后的首字符 `/` 之外也算路径段）。
-fn rr3_root_has_path(s: &str) -> bool {
-    match s.split_once("://") {
-        Some((_, rest)) => rest.contains('/'),
-        None => s.contains('/'),
-    }
-}
-
-/// 模型行 `base_url` 取值裁决（boot 解析与面板写面共用一档）：非空、
-/// `http(s)://` 开头、不得含 `/chat/completions`（客户端自拼，防双拼 404）。
-pub(crate) fn rr3_base_url_check(base_url: &str) -> Result<(), String> {
-    if base_url.is_empty() {
-        return Err("base_url 不得为空".to_string());
-    }
-    rr3_base_url_scheme(base_url)?;
-    rr3_base_url_tail(base_url)
-}
-
-/// 协议头判定：须为 `http(s)://` 完整 API 根。
-fn rr3_base_url_scheme(base_url: &str) -> Result<(), String> {
-    if base_url.starts_with("http://") || base_url.starts_with("https://") {
-        return Ok(());
-    }
-    Err(format!(
-        "base_url 须为完整 API 根（http:// 或 https:// 开头）: {base_url}"
-    ))
-}
-
-/// 尾段判定：不得含 `/chat/completions`（客户端自拼，防双拼 404）。
-fn rr3_base_url_tail(base_url: &str) -> Result<(), String> {
-    if !base_url
-        .trim_end_matches('/')
-        .ends_with("/chat/completions")
-    {
-        return Ok(());
-    }
-    Err(format!(
-        "base_url 是完整 API 根，不得含 /chat/completions（客户端自拼）: {base_url}"
-    ))
-}
-
-/// LLM 连接行解析（自 composite.py `rr3_brain_model_row` 逐语义迁入，0.0.6 抽象批）：
-/// `[[rr3-brain.model]]` 恰一 active 行；无表 → cloud 段 fallback 四元组。
-/// fail-closed：active 数≠1、mode/api_format 不认、缺 base_url/model_id 一律
-/// Err 点名行 name，不静默挑行。错误文案逐字对位 Python。
-pub(crate) fn rr3_brain_model_row(doc: &Value) -> Result<Rr3ModelRow, String> {
-    let rows = rr3_model_rows(doc)?;
-    if rows.is_empty() {
-        return rr3_model_legacy(doc);
-    }
-    rr3_model_act(rr3_model_pick(rows)?)
-}
-
-/// 取 [[rr3-brain.model]] 行表：缺键/Null = 空表（走 legacy 四元组），非数组拒 boot
-fn rr3_model_rows(doc: &Value) -> Result<&[Value], String> {
-    let brain = doc
-        .get("rr3-brain")
-        .ok_or_else(|| "config 缺 [rr3-brain] 段".to_string())?;
-    rr3_model_row_list(brain)
-}
-
-/// 行表形状：缺键/Null = 空表（走 legacy 四元组），非数组拒 boot。
-fn rr3_model_row_list(brain: &Value) -> Result<&[Value], String> {
-    match brain.get("model") {
-        None | Some(Value::Null) => Ok(&[]),
-        Some(Value::Array(rows)) => Ok(rows.as_slice()),
-        Some(_) => Err("config [[rr3-brain.model]] 须为行表（数组）".to_string()),
-    }
-}
-
-/// 无模型行表 → 旧路径四元组：cloud 段 base_url + llm_model，key_ref=None 走
-/// 通用环境变量键，mode=None 随全局档。cloud.base_url 是主机根（ASR/TTS 亦消费），
-/// LLM 腿在此补成完整 API 根：路径为空补 `/v1`。
-fn rr3_model_legacy(doc: &Value) -> Result<Rr3ModelRow, String> {
-    let cloud = rr3_brain_sect(doc, "cloud")?;
-    Ok(Rr3ModelRow {
-        base_url: rr3_model_api_root(rr3_req_str(cloud, "cloud", "base_url")?),
-        model_id: rr3_req_str(cloud, "cloud", "llm_model")?.to_string(),
-        key_ref: None,
-        mode: None,
-    })
-}
-
-/// 在行表里挑唯一 active 行；非恰一行即拒（错误文案带全部行名，便于对表）
-fn rr3_model_pick(rows: &[Value]) -> Result<&Value, String> {
-    let names: Vec<String> = rows
-        .iter()
-        .map(|r| {
-            r.get("name")
-                .and_then(Value::as_str)
-                .unwrap_or("?")
-                .to_string()
-        })
-        .collect();
-    let active: Vec<&Value> = rows
-        .iter()
-        .filter(|r| r.get("active").and_then(Value::as_bool) == Some(true))
-        .collect();
-    if active.len() != 1 {
-        return Err(format!(
-            "[[rr3-brain.model]] 须恰一行 active=true（现 {} 行: {}）",
-            active.len(),
-            rr3_py_list_repr(&names)
-        ));
-    }
-    Ok(active[0])
-}
-
-/// active 行 → 投影四元组：mode 词表（api/local）、api_format（本批仅 openai）、
-/// base_url/model_id 非空 + API 根形制、api_key_ref 双源引用归一
-fn rr3_model_act(row: &Value) -> Result<Rr3ModelRow, String> {
-    let name = row.get("name").and_then(Value::as_str).unwrap_or("?");
-    let mode = rr3_row_mode(name, row)?;
-    rr3_row_fmt(name, row)?;
-    let base_url = row
-        .get("base_url")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    let model_id = row
-        .get("model_id")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    if base_url.is_empty() || model_id.is_empty() {
-        return Err(format!("模型行 {name} 缺 base_url/model_id"));
-    }
-    rr3_base_url_check(&base_url).map_err(|e| format!("模型行 {name} {e}"))?;
-    // key_ref 双源引用：`env:变量名` → 环境变量，裸名 → 面板 secrets 文件（语义
-    // 承载在 cloud/llm.py，迁移件三落）；空白串折 None（Python strip() or None）
-    let key_ref = row
-        .get("api_key_ref")
-        .and_then(Value::as_str)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    Ok(Rr3ModelRow {
-        base_url,
-        model_id,
-        key_ref,
-        mode: Some(mode),
-    })
-}
-
-/// 行 mode 词表（api/local；缺省 api，词表外点名带行名）。
-fn rr3_row_mode(name: &str, row: &Value) -> Result<Rr3LlmMode, String> {
-    match row.get("mode").and_then(Value::as_str).unwrap_or("api") {
-        "api" => Ok(Rr3LlmMode::Api),
-        "local" => Ok(Rr3LlmMode::Local),
-        other => Err(format!(
-            "模型行 {name} mode 不认: {other}（允许 api/local）"
-        )),
-    }
-}
-
-/// 行 api_format 门（本批仅 openai；缺省 openai）。
-fn rr3_row_fmt(name: &str, row: &Value) -> Result<(), String> {
-    let fmt = row
-        .get("api_format")
-        .and_then(Value::as_str)
-        .unwrap_or("openai");
-    if fmt != "openai" {
-        return Err(format!(
-            "模型行 {name} api_format 暂不支持: {fmt}（本批仅 openai）"
-        ));
-    }
-    Ok(())
-}
-
-/// Python 列表 repr 形状（错误文案逐字对位）：`['a', 'b']`——单引号、逗号空格。
-fn rr3_py_list_repr(items: &[String]) -> String {
-    let quoted: Vec<String> = items.iter().map(|s| format!("'{s}'")).collect();
-    format!("[{}]", quoted.join(", "))
 }
 
 /// TOML 文本 → Rr3BrainCfg。文档树整体进 [`Rr3BrainCfg::doc`]（ops/set 写面），
