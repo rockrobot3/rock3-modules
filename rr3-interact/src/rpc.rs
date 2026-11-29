@@ -16,9 +16,8 @@ mod face;
 mod pcm;
 mod tts;
 
-pub(crate) use face::{rr3_face_err_text, rr3_face_parse_args, rr3_face_result, rr3_handle_face};
-pub(crate) use pcm::{rr3_pcm_integrity, rr3_pcm_to_samples};
-pub(crate) use tts::{rr3_handle_tts, rr3_tts_err_text, rr3_tts_parse_args, rr3_tts_result};
+pub(crate) use face::{rr3_face_err_text, rr3_face_result, rr3_handle_face};
+pub(crate) use tts::{rr3_handle_tts, rr3_tts_err_text};
 
 /// 本模块 exposes 的 ops 槽快照读口（批N4 件九二，module.toml [rpc].exposes 同源）：
 /// 白名单组体应答，槽名与 assemble.toml/composite.toml 槽表申报同源
@@ -56,6 +55,9 @@ pub(crate) fn rr3_interact_ops(cfg: &Rr3InteractCfg) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use super::face::rr3_face_parse_args;
+    use super::pcm::{rr3_pcm_integrity, rr3_pcm_to_samples};
+    use super::tts::{rr3_tts_parse_args, rr3_tts_result};
     use super::*;
     use crate::face::{Rr3Face, Rr3FaceSetError};
     use crate::player::Rr3TtsPlayError;
