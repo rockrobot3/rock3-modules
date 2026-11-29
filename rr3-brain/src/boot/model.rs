@@ -15,7 +15,7 @@ use super::{rr3_brain_sect, rr3_req_str, Rr3LlmMode, Rr3ModelRow};
 ///
 /// cloud 段 fallback 路径的 `cloud.base_url` 是主机根（ASR/TTS 的
 /// `{base}/v1/audio/*` 同源消费），此处补成完整根：路径为空补 `/v1`，已有路径原样。
-fn rr3_model_api_root(host_or_root: &str) -> String {
+pub(super) fn rr3_model_api_root(host_or_root: &str) -> String {
     let s = host_or_root.trim().trim_end_matches('/');
     if s.is_empty() {
         return String::new();

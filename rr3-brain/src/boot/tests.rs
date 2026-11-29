@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! boot 的单测（自同名单测模块原样抽出，判据不变）。
 
+use super::model::rr3_model_api_root;
 use super::*;
 use serde_json::json;
 
