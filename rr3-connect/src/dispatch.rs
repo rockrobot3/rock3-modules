@@ -107,7 +107,7 @@ impl Dispatcher for Rr3ConnectDispatcher {
             session::RR3_SESSION_TOPIC => {
                 rpc::rr3_handle_session(self.dev.as_ref(), self.prov.rr3_provision_mode(), args)
             }
-            wifi::RR3_WIFI_SCAN_TOPIC => rpc::rr3_handle_wifi_scan(args),
+            wifi::RR3_WIFI_SCAN_TOPIC => rpc::rr3_handle_wifi_scan(args, self.backend),
             wifi::RR3_WIFI_CONNECT_TOPIC => rpc::rr3_wifi_connect(
                 self.dev.as_ref(),
                 self.store.as_ref(),

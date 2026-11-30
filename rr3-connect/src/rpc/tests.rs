@@ -95,6 +95,20 @@ fn wifi_scan_shapes() {
     assert_eq!(rr3_wifi_forget_res()["mode"], "ap");
 }
 
+/// wifi/scan 后端闸（批431）：只有 sim 后端给模拟列表；其余后端必须 fail-closed
+/// 点名"未接真扫描"，不拿假列表冒充板上扫描结果。
+#[test]
+fn wifi_scan_backend_gate() {
+    let v = rr3_handle_wifi_scan(&json!({}), "sim").expect("sim 后端放行");
+    assert_eq!(v["backend"], "sim");
+    let e = rr3_handle_wifi_scan(&json!({}), "linux").expect_err("非 sim 必须拒");
+    assert!(
+        e.contains("linux") && e.contains("P4"),
+        "点名后端与待办: {e}"
+    );
+    assert!(e.contains("冒充"), "文案须说清不给假列表: {e}");
+}
+
 /// wifi/connect 结果：connected 如实透传链路读数（不 fake"连上了"），
 /// mode 恒 station、ssid 回显。
 #[test]

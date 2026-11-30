@@ -32,9 +32,16 @@ pub(crate) fn rr3_handle_session(
     Ok(v)
 }
 
-/// wifi/scan 点名：无参裁决 → sim 模拟列表（backend=sim 诚实标注）
-pub(crate) fn rr3_handle_wifi_scan(args: &Value) -> Result<Value, String> {
+/// wifi/scan 点名：无参裁决 → **仅 sim 后端**返回确定性模拟列表（backend=sim
+/// 诚实标注）；其余后端真扫描未接（P4 待办），fail-closed 回错、不拿模拟列表
+/// 冒充板上扫描结果（"假数据比报错更危险"——面板会把假 AP 当真网展示）。
+pub(crate) fn rr3_handle_wifi_scan(args: &Value, backend: &str) -> Result<Value, String> {
     rr3_wifi_scan_args(args)?;
+    if backend != "sim" {
+        return Err(format!(
+            "wifi/scan 在 {backend} 后端未接真扫描（P4 待办）：拒绝返回模拟列表冒充结果"
+        ));
+    }
     Ok(rr3_wifi_scan_result())
 }
 
