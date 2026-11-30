@@ -3,8 +3,6 @@
 //! player/face/panel/selftest；缺段/缺键回落默认、类型错/负数/越界/在册外值逐键
 //! 点名拒 boot（fail-closed），文案是装配观测面逐字不变。
 
-use toml::Value;
-
 use crate::face::{rr3_face_expr_lookup, RR3_FACE_EXPRESSIONS_JOINED};
 use crate::panel::server::{
     Rr3SelftestExpect, RR3_SELFTEST_CONTRACTS_EXPECTS, RR3_SELFTEST_LEG_STATES,

@@ -14,8 +14,8 @@ mod parse;
 mod probe;
 
 pub(crate) use parse::rr3_itact_cfg_parse;
-pub use parse::{Rr3FaceCfg, Rr3InteractCfg, Rr3PanelCfg, Rr3PlayerCfg, Rr3SelftestCfg};
-pub(crate) use probe::{rr3_interact_probe, Rr3PlayDispDevs};
+pub use parse::{Rr3InteractCfg, Rr3PanelCfg, Rr3PlayerCfg, Rr3SelftestCfg};
+pub(crate) use probe::rr3_interact_probe;
 
 #[cfg(test)]
 mod tests;
