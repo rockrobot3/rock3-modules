@@ -124,6 +124,63 @@ fn wifi_link_honestly() {
 
 // ── MC-6 配网凭据持久化：handler 编排（sim 链路 + sim 存储）──
 
+/// connect 回执取"动作后"读数（批432）：动作前恒 down 的链路在存储写入（=真连接）
+/// 后转 up，回执必须报 connected=true——拿动作前读数会让客户端看到"连之前"的假结论。
+#[test]
+fn connect_receipt_after_action() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct FlipLink<'a> {
+        up: &'a AtomicBool,
+    }
+    impl Rr3Link for FlipLink<'_> {
+        fn state(&self) -> Result<Rr3LinkState, rr_hal_api::Rr3HalError> {
+            Ok(Rr3LinkState {
+                up: self.up.load(Ordering::SeqCst),
+                ssid: None,
+                rssi_dbm: None,
+            })
+        }
+    }
+    struct FlipStore<'a> {
+        up: &'a AtomicBool,
+    }
+    impl Rr3WifiStore for FlipStore<'_> {
+        fn rr3_wifi_connect(
+            &self,
+            _ssid: &str,
+            _pass: &str,
+        ) -> Result<(), rr_hal_api::Rr3HalError> {
+            self.up.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+        fn rr3_wifi_forget(&self) -> Result<(), rr_hal_api::Rr3HalError> {
+            self.up.store(false, Ordering::SeqCst);
+            Ok(())
+        }
+        fn rr3_wifi_ssid(
+            &self,
+        ) -> Result<Option<rr_hal_api::Rr3SsidText>, rr_hal_api::Rr3HalError> {
+            Ok(None)
+        }
+    }
+
+    let up = AtomicBool::new(false);
+    let dev = FlipLink { up: &up };
+    let store = FlipStore { up: &up };
+    let mut prov = wifi::Rr3Provision::rr3_provision_new();
+    let v = rr3_wifi_connect(
+        &dev,
+        &store,
+        &mut prov,
+        &json!({"ssid": "home", "pass": "password8"}),
+        8,
+    )
+    .unwrap();
+    assert_eq!(v["connected"], true, "回执须取动作后的读数");
+    assert_eq!(v["mode"], "station");
+}
+
 /// connect 先落后端再转态、forget 真删后端——handler 编排两腿与状态机
 /// 同向；"重启仍在册"的承载半边在 rr-hal::provision_store 用例钉（本处只
 /// 钉编排顺序与状态机同向）。

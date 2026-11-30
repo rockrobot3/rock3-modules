@@ -45,9 +45,10 @@ pub(crate) fn rr3_handle_wifi_scan(args: &Value, backend: &str) -> Result<Value,
     Ok(rr3_wifi_scan_result())
 }
 
-/// wifi/connect 点名：参数裁决（legacy 语义）→ **先过凭据存储后端**（失败即
-/// 折 error 应答、状态机不动，fail-closed）→ 存凭据转 station → connected
-/// 如实取链路读数回执。
+/// wifi/connect 点名：参数裁决（legacy 语义）→ 读一次链路探活（失败即折 error、状态机
+/// 不动，fail-closed）→ **先过凭据存储后端**（失败即折 error、状态机不动）→ 存凭据
+/// 转 station → **动作后再读一次链路**作回执（动作前读数只能说明"连之前"，拿它当
+/// connected 是假真值）。
 pub(crate) fn rr3_wifi_connect(
     dev: &dyn Rr3Link,
     store: &dyn Rr3WifiStore,
@@ -56,9 +57,12 @@ pub(crate) fn rr3_wifi_connect(
     min_pass_len: u64,
 ) -> Result<Value, String> {
     let (ssid, pass) = rr3_wifi_conn_args(args, min_pass_len)?;
-    let st = dev.state().map_err(|e| format!("链路读数失败: {e}"))?;
+    dev.state().map_err(|e| format!("链路读数失败: {e}"))?;
     rr3_wifi_persist(store, &ssid, &pass)?;
     prov.rr3_prov_connect(&ssid, &pass);
+    let st = dev.state().map_err(|e| {
+        format!("已配网（凭据在册、状态机已转 station），但动作后链路读数失败: {e}")
+    })?;
     Ok(rr3_wifi_connected(&st, &ssid))
 }
 
