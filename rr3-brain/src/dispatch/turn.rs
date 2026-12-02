@@ -273,8 +273,9 @@ impl Rr3BrainDispatcher {
     /// 唤醒门控段（自 [`rr3_turn_reply`] 抽出）：命中 → 固定应答/命令进 LLM；
     /// 窗外未命中 → 静默丢弃；窗内未命中 → 追问续轮。`enable=false` 恒 FollowUp。
     /// 返回 (LLM 输入, 固定应答文本, 是否唤醒应答)；None = 本轮回声都不出。
-    fn rr3_wake_gate(
+    fn rr3_wake_gate<B: Rr3TurnBus>(
         &mut self,
+        bus: &B,
         trace: u64,
         user_text: &str,
         asr_cost_ms: u128,
@@ -287,6 +288,7 @@ impl Rr3BrainDispatcher {
         match wake_action {
             Rr3WakeAction::Ignore => {
                 // 带 ASR 原文：唤醒不中时唯一可判读面（识别变体/前置语气词/误识别）
+                bus.counter_bump("wake_ignore", 1);
                 eprintln!(
                     "轮次 {trace}: 未命中唤醒词（窗外），静默（ASR='{}'，asr_ms={asr_cost_ms}）",
                     rr3_log_text(user_text)
@@ -324,7 +326,7 @@ impl Rr3BrainDispatcher {
         asr_cost_ms: u128,
     ) -> Option<Rr3TurnReply> {
         let (llm_input, mut reply_text, is_wake_ack) =
-            self.rr3_wake_gate(trace, user_text, asr_cost_ms)?;
+            self.rr3_wake_gate(bus, trace, user_text, asr_cost_ms)?;
         let mut llm_cost_ms = "-".to_string();
         if let Some(input) = llm_input {
             let llm_started = Instant::now();

@@ -198,6 +198,7 @@ fn wake_ack_command() {
         "窗外未命中唤醒词必须静默"
     );
     assert_eq!(bus.bumps_of("rounds_replied"), 0);
+    assert_eq!(bus.bumps_of("wake_ignore"), 1, "窗外静默单列一本账");
 
     // 2) 仅唤醒 → 固定应答（不进 LLM：mock LLM 会回 “（mock 回复）…”）
     std::env::set_var("RR3_BRAIN_MOCK_ASR_TEXT", "你好洛克");
