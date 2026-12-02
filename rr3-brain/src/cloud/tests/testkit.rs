@@ -23,6 +23,16 @@ pub(crate) type FakeReqs = Arc<Mutex<Vec<(String, String, Vec<u8>)>>>;
 /// 可选路径开关（一次性 5xx / 坏 JSON / 缺字段夹具共用）
 pub(crate) type FakePath = Arc<Mutex<Option<String>>>;
 
+/// 故障开关组：同一组 Arc 在 accept 线程与 [`FakeCloud`] 句柄间共享，测试可随时改。
+#[derive(Clone)]
+struct FakeFaults {
+    fail: FakePath,
+    fail_once: FakePath,
+    bad_json: FakePath,
+    missing_field: FakePath,
+    empty_text: FakePath,
+}
+
 pub(crate) struct FakeCloud {
     pub(crate) base: String,
     pub(crate) requests: FakeReqs,
@@ -31,6 +41,8 @@ pub(crate) struct FakeCloud {
     pub(crate) fail_once_path: FakePath,
     pub(crate) bad_json_path: FakePath,
     pub(crate) missing_field_path: FakePath,
+    /// 200 + 空转写（`{"text": ""}`）——asr_empty 计数面的正门夹具
+    pub(crate) empty_text_path: FakePath,
     /// 累计 accept 次数（连接复用断言：N 请求 = 1 accept 即证明复用）
     pub(crate) conns: Arc<AtomicU32>,
 }
@@ -54,15 +66,16 @@ impl FakeCloud {
         let fail_once_path = Arc::new(Mutex::new(None));
         let bad_json_path = Arc::new(Mutex::new(None));
         let missing_field_path = Arc::new(Mutex::new(None));
+        let empty_text_path = Arc::new(Mutex::new(None));
         let conns = Arc::new(AtomicU32::new(0));
-        let (r, f, fo, b, m, c) = (
-            requests.clone(),
-            fail_path.clone(),
-            fail_once_path.clone(),
-            bad_json_path.clone(),
-            missing_field_path.clone(),
-            conns.clone(),
-        );
+        let (r, c) = (requests.clone(), conns.clone());
+        let faults = FakeFaults {
+            fail: fail_path.clone(),
+            fail_once: fail_once_path.clone(),
+            bad_json: bad_json_path.clone(),
+            missing_field: missing_field_path.clone(),
+            empty_text: empty_text_path.clone(),
+        };
         // 线程随测试进程退出回收（cargo test 主线程等所有 #[test] 完成，本
         // detached 线程不阻塞收尾；每测试独立端口，线程间零干扰）
         // 每连接一线程：keep-alive 档下 `serve` 会在首连接上阻塞等下一请求，
@@ -72,10 +85,10 @@ impl FakeCloud {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { break };
                 c.fetch_add(1, Ordering::Relaxed);
-                let (r, f, fo, b, m) = (r.clone(), f.clone(), fo.clone(), b.clone(), m.clone());
+                let (r, faults) = (r.clone(), faults.clone());
                 std::thread::spawn(move || {
                     let mut stream = stream;
-                    Self::serve(&mut stream, &r, &f, &fo, &b, &m, keep_alive);
+                    Self::serve(&mut stream, &r, &faults, keep_alive);
                 });
             }
         });
@@ -86,20 +99,13 @@ impl FakeCloud {
             fail_once_path,
             bad_json_path,
             missing_field_path,
+            empty_text_path,
             conns,
         }
     }
 
     /// 单条连接上的请求循环：keep-alive 连续读数个请求，读到 EOF 即收
-    fn serve(
-        stream: &mut TcpStream,
-        r: &FakeReqs,
-        f: &FakePath,
-        fo: &FakePath,
-        b: &FakePath,
-        m: &FakePath,
-        keep_alive: bool,
-    ) {
+    fn serve(stream: &mut TcpStream, r: &FakeReqs, faults: &FakeFaults, keep_alive: bool) {
         // keep-alive 档在同一条流上连续读数个请求；读到 EOF 即收
         while let Some((path, headers, body)) = read_request(stream) {
             r.lock().unwrap().push((
@@ -107,7 +113,7 @@ impl FakeCloud {
                 headers.get("authorization").cloned().unwrap_or_default(),
                 body,
             ));
-            Self::answer(stream, &path, f, fo, b, m, keep_alive);
+            Self::answer(stream, &path, faults, keep_alive);
             if !keep_alive {
                 break;
             }
@@ -115,21 +121,14 @@ impl FakeCloud {
     }
 
     /// 记账后按故障开关/路径选罐头并回写（一次性开关命中即复位）
-    fn answer(
-        stream: &mut TcpStream,
-        path: &str,
-        f: &FakePath,
-        fo: &FakePath,
-        b: &FakePath,
-        m: &FakePath,
-        keep_alive: bool,
-    ) {
-        let fail = f.lock().unwrap().clone();
-        let fail_once = fo.lock().unwrap().clone();
-        let bad = b.lock().unwrap().clone();
-        let missing = m.lock().unwrap().clone();
+    fn answer(stream: &mut TcpStream, path: &str, faults: &FakeFaults, keep_alive: bool) {
+        let fail = faults.fail.lock().unwrap().clone();
+        let fail_once = faults.fail_once.lock().unwrap().clone();
+        let bad = faults.bad_json.lock().unwrap().clone();
+        let missing = faults.missing_field.lock().unwrap().clone();
+        let empty = faults.empty_text.lock().unwrap().clone();
         let (status, payload): (&str, Vec<u8>) = if fail_once.as_deref() == Some(path) {
-            *fo.lock().unwrap() = None; // 一次性：下一请求恢复罐头
+            *faults.fail_once.lock().unwrap() = None; // 一次性：下一请求恢复罐头
             ("500 Internal Server Error", br#"{"error":"boom"}"#.to_vec())
         } else if fail.as_deref() == Some(path) {
             ("500 Internal Server Error", br#"{"error":"boom"}"#.to_vec())
@@ -138,6 +137,8 @@ impl FakeCloud {
             ("200 OK", b"not-json-at-all".to_vec())
         } else if missing.as_deref() == Some(path) {
             ("200 OK", b"{}".to_vec())
+        } else if empty.as_deref() == Some(path) {
+            ("200 OK", br#"{"text": ""}"#.to_vec())
         } else if path == "/v1/audio/transcriptions" {
             ("200 OK", "{\"text\": \"你好\"}".as_bytes().to_vec())
         } else if path == "/v1/chat/completions" {

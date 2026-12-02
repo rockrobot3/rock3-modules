@@ -238,6 +238,9 @@ impl Rr3BrainDispatcher {
         let asr_cost_ms = started.elapsed().as_millis();
         bus.counter_bump("asr_ok", 1);
         if user_text.trim().is_empty() {
+            // 云 200 空转写：ASR 服务本身成功（asr_ok 已记），但没有可用文本——
+            // 另立一本账，否则"健康调用"与"轮次全弃"在计数面无法区分。
+            bus.counter_bump("asr_empty", 1);
             eprintln!("轮次 {trace}: 识别为空文本，弃轮（asr_ms={asr_cost_ms}）");
             return None;
         }

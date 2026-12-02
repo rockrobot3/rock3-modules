@@ -82,6 +82,39 @@ fn asr_fail_ledger() {
     assert_eq!(bus.bumps_of("asr_fail"), 1, "弃轮仍有失败计数");
 }
 
+/// 空转写弃轮另立一本账：ASR 调用成功（`asr_ok`）但文本为空（`asr_empty`），
+/// 轮次不进 replied、不发 intent——云 200 空体与健康轮在计数面可区分。
+#[test]
+fn asr_empty_ledger() {
+    let _g = env_lock();
+    let srv = crate::cloud::testkit::FakeCloud::start();
+    *srv.empty_text_path.lock().unwrap() = Some("/v1/audio/transcriptions".to_string());
+    std::env::set_var(crate::cloud::RR3_CLOUD_MODE_ENV, "real");
+    std::env::set_var(crate::cloud::RR3_API_KEY_ENV, "test-key");
+    std::env::remove_var(crate::cloud::RR3_TTS_BACKEND_ENV);
+    let cfg = rr3_brain_cfg_parse(&format!(
+        "[rr3-brain.cloud]\nbase_url = \"{}\"\nasr_model = \"a\"\nllm_model = \"m\"\ntts_model = \"t\"\ntimeout_s = 10\n[rr3-brain.dialog]\n",
+        srv.base
+    ))
+    .unwrap();
+    let mut dp = Rr3BrainDispatcher::new(cfg).unwrap();
+    dp.dialog.rr3_feed_vad("onset", 0);
+    dp.dialog
+        .rr3_feed_pcm(&rr3_base64_encode(&pcm_bytes(320)), 32)
+        .unwrap();
+    let bus = FakeTurnBus::reply(json!({"played_ms": 120}));
+    dp.rr3_finish_turn(&bus).unwrap();
+    std::env::remove_var(crate::cloud::RR3_API_KEY_ENV);
+    std::env::remove_var(crate::cloud::RR3_CLOUD_MODE_ENV);
+    assert_eq!(bus.bumps_of("asr_ok"), 1, "调用成功仍记 ok");
+    assert_eq!(bus.bumps_of("asr_empty"), 1, "空转写单列一本");
+    assert_eq!(bus.bumps_of("rounds_replied"), 0);
+    assert!(
+        bus.published_of(RR3_TOPIC_INTENT).is_empty(),
+        "空转写不得发 intent"
+    );
+}
+
 /// 固定唤醒应答在启动时预合成；第一轮 Ack 只请求 ASR，不再请求 TTS。
 #[test]
 fn wake_ack_pcm_reused() {
