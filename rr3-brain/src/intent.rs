@@ -21,12 +21,6 @@ pub(crate) const RR3_TOPIC_RELAY_SET: &str = rr_intent_mech::RR3_TOPIC_RELAY_SET
 /// 云台转向口
 pub(crate) const RR3_TOPIC_SERVO_COMMAND: &str = rr_intent_mech::RR3_TOPIC_SERVO_COMMAND;
 
-/// brain 侧自限词汇：`rr3_extract_actions` 只产这些 topic（执行侧 exposes 门是第二道）。
-/// 声明面常量（Python ACTION_TOPICS 同形状）：词表即契约的自述，消费面在文档与
-/// 执行侧归属门对账。
-#[allow(dead_code)]
-pub(crate) const RR3_ACTION_TOPICS: [&str; 2] = [RR3_TOPIC_RELAY_SET, RR3_TOPIC_SERVO_COMMAND];
-
 /// 词表命中 → actions 清单（元素 `{topic, args}`；顺序与机制核一致）。
 pub(crate) fn rr3_extract_actions(user_text: &str) -> Vec<Value> {
     rr_intent_mech::rr3_extract_actions(user_text)
