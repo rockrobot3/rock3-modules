@@ -2,6 +2,7 @@
 //! 整轮计账与唤醒用例。
 
 use super::*;
+use crate::dispatch::turn::rr3_log_text;
 
 // ---------- 整轮计账拆分（Python test_composite.TestFinishTurnLedger 对位） ----------
 
@@ -188,4 +189,13 @@ fn wake_ack_command() {
     assert_eq!(intent["reply_text"], "（mock 回复）今天天气怎么样");
     assert_eq!(intent["user_text"], "你好洛克，今天天气怎么样？");
     std::env::remove_var("RR3_BRAIN_MOCK_ASR_TEXT");
+}
+
+/// 外部文本进日志前必须单行化：换行/回车/制表不得原样落地（否则一条转写能把
+/// 一行日志撑成多行、伪造下一条），反斜杠同步转义避免与转义序列混淆。
+#[test]
+fn log_text_single_line() {
+    let s = rr3_log_text("第一行\n第二行\r回退\t制表\\n字面\x07");
+    assert_eq!(s, "第一行\\n第二行\\r回退\\t制表\\\\n字面\\u{7}");
+    assert!(!s.chars().any(char::is_control), "不得残留控制字符");
 }

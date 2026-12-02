@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// 日志单行化：复用标准库 debug 转义（`\n`/`\r`/`\t`/反斜杠/引号与非打印字符
+/// 一律转义）。ASR 转写与 LLM 应答是外部输入，直插 Display 会把一行日志撑成
+/// 多行（甚至伪造下一条日志）；Python 侧 `!r` 本就转义，Rust 迁入时丢了这层。
+pub(super) fn rr3_log_text(s: &str) -> String {
+    s.escape_debug().to_string()
+}
+
 /// 整轮编排面的总线写口窄化（Python rr3_finish_turn 首参 bus 的鸭子类型对位）：
 /// 编排只认 counter/publish/call 三动作，记录型测试夹具与生产 [`BusHandle`] 同一
 /// 契约（[`Rr3BrainDispatcher::rr3_finish_turn`] 泛型消费）。
@@ -124,7 +131,9 @@ impl Rr3BrainDispatcher {
         let actions_n = self.rr3_turn_broadcast(bus, trace, &user_text, &reply_text, tts_ms)?;
         self.rr3_round_record(bus, trace, &user_text, &reply_text);
         eprintln!(
-            "对话轮完成: trace={trace} user='{user_text}' reply='{reply_text}' asr_ms={asr_cost_ms} llm_ms={llm_cost_ms} tts_cost_ms={tts_cost_ms} ready_ms={ready_ms} tts_pcm_ms={tts_ms}{played} actions={actions_n}"
+            "对话轮完成: trace={trace} user='{}' reply='{}' asr_ms={asr_cost_ms} llm_ms={llm_cost_ms} tts_cost_ms={tts_cost_ms} ready_ms={ready_ms} tts_pcm_ms={tts_ms}{played} actions={actions_n}",
+            rr3_log_text(&user_text),
+            rr3_log_text(&reply_text)
         );
         // 跟进窗基准 = 本轮完成（播放回执后）时刻：基准若停在轮内 ASR 完成点，
         // LLM/TTS/整段播放会吃掉用户的 30s 窗——2026-10-31 实机两轮紧邻追问
@@ -276,7 +285,8 @@ impl Rr3BrainDispatcher {
             Rr3WakeAction::Ignore => {
                 // 带 ASR 原文：唤醒不中时唯一可判读面（识别变体/前置语气词/误识别）
                 eprintln!(
-                    "轮次 {trace}: 未命中唤醒词（窗外），静默（ASR='{user_text}'，asr_ms={asr_cost_ms}）"
+                    "轮次 {trace}: 未命中唤醒词（窗外），静默（ASR='{}'，asr_ms={asr_cost_ms}）",
+                    rr3_log_text(user_text)
                 );
                 return None;
             }
@@ -284,7 +294,10 @@ impl Rr3BrainDispatcher {
                 // 带 ASR 原文：Ack 轮是唯一不出"对话轮完成"user 文本的轮（固定
                 // 应答），留一行可判读面——2026-10-31 实机排查 TTS 超时静默时
                 // 曾只能靠轮次时序倒推是哪句。
-                eprintln!("轮次 {trace}: 唤醒应答（ASR='{user_text}'）");
+                eprintln!(
+                    "轮次 {trace}: 唤醒应答（ASR='{}'）",
+                    rr3_log_text(user_text)
+                );
                 self.last_wake_ms = Some(now);
                 reply_text = self.cfg.wake.ack.clone();
             }
@@ -318,7 +331,8 @@ impl Rr3BrainDispatcher {
                 .map_err(|e| {
                     bus.counter_bump("llm_fail", 1);
                     eprintln!(
-                        "轮次 {trace}: LLM 失败，弃轮（user='{user_text}'，llm_ms={llm_cost_ms}，{e}）"
+                        "轮次 {trace}: LLM 失败，弃轮（user='{}'，llm_ms={llm_cost_ms}，{e}）",
+                        rr3_log_text(user_text)
                     );
                     e
                 })
