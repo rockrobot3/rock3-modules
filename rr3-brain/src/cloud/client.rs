@@ -269,13 +269,36 @@ static RR3_SAY_SEQ: AtomicU32 = AtomicU32::new(0);
 /// 采样率的 s16le 单声道）→ 抽 `data` 块 → 返回裸 PCM。退出非零/文件缺失/
 /// 无 data 块一律 Err（文案带 stderr，不静默降级）。
 fn rr3_say_pcm(text: &str, sample_rate: u32) -> Result<Vec<u8>, String> {
-    let path = rr3_say_path();
-    let out = rr3_say_run(text, sample_rate, &path)?;
-    rr3_say_check(&path, &out)?;
-    let bytes = std::fs::read(&path);
-    let _ = std::fs::remove_file(&path);
-    let bytes = bytes.map_err(|e| format!("读宿主合成 WAV 失败: {e}"))?;
+    let dir = rr3_say_dir()?;
+    let path = dir.join("out.wav");
+    let bytes = rr3_say_file(text, sample_rate, &path);
+    let _ = std::fs::remove_dir_all(&dir);
+    let bytes = bytes?;
     rr3_say_pcm_of(&bytes)
+}
+
+/// 宿主合成临时目录（批628）：每次合成**独占新建**一个 0700 目录，WAV 住里面。
+/// 旧实现把可预测文件名直接拼进世界可写 tmp——`say -o` 会跟随预置符号链接写穿
+/// （任意文件截断器）；独占建目录 + 0700 把这条路径关死，残留随本次结束清掉。
+pub(super) fn rr3_say_dir() -> Result<std::path::PathBuf, String> {
+    let seq = RR3_SAY_SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("rr3-tts-{}-{seq}", std::process::id()));
+    let mut b = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        b.mode(0o700);
+    }
+    b.create(&dir)
+        .map_err(|e| format!("建宿主合成临时目录 {} 失败: {e}", dir.display()))?;
+    Ok(dir)
+}
+
+/// 合成到 WAV 并读回（临时目录清理由 [`rr3_say_pcm`] 统一收口）。
+fn rr3_say_file(text: &str, sample_rate: u32, path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let out = rr3_say_run(text, sample_rate, path)?;
+    rr3_say_check(path, &out)?;
+    std::fs::read(path).map_err(|e| format!("读宿主合成 WAV 失败: {e}"))
 }
 
 /// 免网兜底两档（mock 正弦 / 宿主 `say`）；real 云档回 None 交调用方触网。
@@ -287,12 +310,6 @@ fn rr3_tts_local(text: &str, sample_rate: u32) -> Result<Option<Vec<u8>>, String
         return rr3_say_pcm(text, sample_rate).map(Some);
     }
     Ok(None)
-}
-
-/// 宿主合成临时文件路径（同进程内多次合成不撞名）。
-fn rr3_say_path() -> std::path::PathBuf {
-    let seq = RR3_SAY_SEQ.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("rr3-tts-{}-{seq}.wav", std::process::id()))
 }
 
 /// 宿主 `say` 一次执行（参数面：音色/波形格式/采样率/输出文件/文本）。

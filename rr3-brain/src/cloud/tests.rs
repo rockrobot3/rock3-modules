@@ -416,6 +416,22 @@ fn tts_say_pcm_cloud() {
     std::env::remove_var(RR3_CLOUD_MODE_ENV);
 }
 
+/// 宿主合成临时目录（批628）：独占新建 + 0700，序号递增不同名——世界可写 tmp
+/// 里不给预置符号链接留写穿面（`say -o` 会跟随链接）。
+#[cfg(unix)]
+#[test]
+fn say_dir_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let a = super::client::rr3_say_dir().expect("独占建目录应成功");
+    let b = super::client::rr3_say_dir().expect("序号递增后仍可建");
+    assert_ne!(a, b, "同进程多次合成不得撞名");
+    for d in [&a, &b] {
+        let mode = std::fs::metadata(d).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "临时目录只许属主: {}", d.display());
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
 /// mock 档 TTS 不触网不读 key：正弦 PCM 非空（机制在 atoms/tts）
 #[test]
 fn tts_mock_sine_key() {
