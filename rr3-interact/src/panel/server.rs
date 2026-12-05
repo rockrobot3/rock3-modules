@@ -94,7 +94,7 @@ impl Drop for Rr3ConnSlot {
 /// 导出词表做 covers 形制校验（单真值点，不抄第二份）；词表外的集合 = 申报无效，
 /// fail-closed 当场红。
 // 门禁消费：check.sh 步 ⑩ awk 自本常量导出 covers 词表，Rust 侧无调用点。
-#[allow(dead_code)] // 消费方是门禁 ⑩（steps/10.sh awk 读源码），Rust 侧无调用点；账见 dead-code-ledger.txt
+#[allow(dead_code)] // 消费方是门禁 ⑩（steps/10.sh awk 读源码），Rust 侧无调用点；账见 allow-ledger.txt
 pub const RR3_PANEL_COVER_SETS: [&str; 5] = ["ops", "pin", "role", "domain", "axis"];
 
 /// applies 生效路径词表（I-20，批N4 件四，全案 §19.3 判据 1）：面板写口动了
