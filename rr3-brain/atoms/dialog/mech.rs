@@ -27,7 +27,7 @@ pub(crate) const RR3_PREROLL_MS: i64 = 400;
 /// 一轮对话的载体（对话历史登记项）。登记面 write-only：brain 现阶段只记不读
 /// （Python Rr3DialogTurn 同形状——rr3_record 是方案 §4 的计数锚点），字段读取
 /// 面（面板脑面回看等）属后续批。
-#[allow(dead_code)]
+#[allow(dead_code)] // 生产路径只写入历史；字段读取在单测与后续对话日志面（账见 dead-code-ledger.txt）
 pub struct Rr3DialogTurn {
     pub user_text: String,
     pub reply_text: String,

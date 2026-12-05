@@ -94,7 +94,7 @@ impl Drop for Rr3ConnSlot {
 /// 导出词表做 covers 形制校验（单真值点，不抄第二份）；词表外的集合 = 申报无效，
 /// fail-closed 当场红。
 // 门禁消费：check.sh 步 ⑩ awk 自本常量导出 covers 词表，Rust 侧无调用点。
-#[allow(dead_code)]
+#[allow(dead_code)] // 消费方是门禁 ⑩（steps/10.sh awk 读源码），Rust 侧无调用点；账见 dead-code-ledger.txt
 pub const RR3_PANEL_COVER_SETS: [&str; 5] = ["ops", "pin", "role", "domain", "axis"];
 
 /// applies 生效路径词表（I-20，批N4 件四，全案 §19.3 判据 1）：面板写口动了
@@ -104,7 +104,7 @@ pub const RR3_PANEL_COVER_SETS: [&str; 5] = ["ops", "pin", "role", "domain", "ax
 /// applies 红）；UI 面对操作者显式告知（写口应答带 `applies` 字段，前端文案
 /// 同义转述——密钥面即"brain 下一轮对话生效"）。
 // 门禁消费：check.sh 步 ⑩ awk 自本常量导出 applies 词表，Rust 侧无调用点。
-#[allow(dead_code)]
+#[allow(dead_code)] // 同上：applies 三态词表的消费方是门禁 ⑩，不在 Rust 侧
 pub const RR3_PANEL_APPLY_MODES: [&str; 3] = ["live", "reboot", "reflash"];
 
 /// 端点总表（I-9/I-12 唯一真值，0.0.5 批M MC-8③；covers 申报面随 I-19 批N4 件三
