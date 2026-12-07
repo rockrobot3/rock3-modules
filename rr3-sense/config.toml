@@ -5,9 +5,9 @@
 # 同口径），生效来源随启动日志写明。
 
 [rr3-sense.audio]
-sample_rate = 16000
-channels = 1
-frame_ms = 20        # <1 无节拍意义，模块侧收敛 20 并留痕
+sample_rate = 16000  # 1..=384000；0/越界拒 boot（假活采集面）
+channels = 1         # 1..=8；0/越界拒 boot（判向 ring 按声道数分配）
+frame_ms = 20        # <1 无节拍意义，模块侧收敛 20 并留痕；>1000 拒 boot
 
 [rr3-sense.vad]
 rms_start = 1500        # 起音阈值（0..=32767）
@@ -16,7 +16,9 @@ min_speech_ms = 200     # 最短语音（0..=60000；超上界 VAD 永不发 Ons
 
 [rr3-sense.doa]
 bin_threshold_deg = 30  # DoA 三档边界（S-5：阈值数据化，件内常量已迁出）
-window_ms = 1000        # 判向窗长（B批 b3b TDOA：onset 时 ring 回看窗整窗互相关）
+window_ms = 1000        # 判向窗长（B批 b3b TDOA：onset 时 ring 回看窗整窗互相关；
+                        # 0 收敛 1000；ring = rate×window×channels ≤ 8Mi 点
+                        # （约 16MiB），越界拒 boot——超界即内存炸弹）
 window_rms_min = 1500   # 窗能量门（与 vad.rms_start 同口径——onset 路径恒过，
                         # 防非 onset 直调与全静音窗；esp32 档随其 vad 阈 800 另配）
 mic_baseline_mm = 150   # 双麦间距（b3a 实测安装同源；单麦档无 ring 不消费，

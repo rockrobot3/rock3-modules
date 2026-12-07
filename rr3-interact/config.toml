@@ -27,7 +27,8 @@ volume_pct = 100
 [rr3-interact.face]
 # 不可点名集（I-11）：talk 由 TTS 播放自动驱动、不接受点名——规则从件内 if
 # 迁为本表数据，"某形态放开 talk 点名"= 删一条不改码。值必须在册
-# （RR3_FACE_EXPRESSIONS）；在册外或非字符串逐条拒 boot。缺键拒 boot。
+# （RR3_FACE_EXPRESSIONS）；在册外或非字符串逐条拒 boot。缺键拒 boot；
+# 键在但非数组拒 boot（批809）。
 # 空数组合法（本形态不排除任何表情点名）。
 non_pointable = ["talk"]
 # 表情节拍（I-17/M-2 批N4 件五，legacy 250ms）：组合件主循环推帧节拍——多帧态

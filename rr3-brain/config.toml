@@ -18,9 +18,11 @@ timeout_s = 8
 
 # 模型连接表（0.0.6 抽象批，LLM 腿）：每行一个连接，填"格式/地址/模型名"即可接
 # 任意云端或本地 OpenAI 兼容服务（DeepSeek 官方 / SiliconFlow / GLM / Qwen / Ollama…），
-# 换云只改配置不改码。字段：mode = api|local；api_format 本批仅 openai（anthropic
-# 预留）；api_key_ref 双源引用——`env:变量名` → 环境变量，裸名 → 面板维护的
-# secrets 文件（~/.rr3/secrets.json，0600，仓外；RR3_SECRETS_FILE 可改路径）。
+# 换云只改配置不改码。字段：name 须非空字符串（面板行身份，按名操作/列表都消费
+# 它；键在错型/空串拒 boot，批807）；mode = api|local；api_format 本批仅 openai
+# （anthropic 预留）；两键须字符串，键在错型拒 boot（批804）；api_key_ref 双源
+# 引用——`env:变量名` → 环境变量，裸名 → 面板维护的 secrets 文件
+# （~/.rr3/secrets.json，0600，仓外；RR3_SECRETS_FILE 可改路径）。
 # base_url = **完整 OpenAI 兼容 API 根**（含版本段），客户端只追加
 # `/chat/completions`（ADR-0023）——各厂商版本段各写各的，不按主机名猜：
 #   DeepSeek https://api.deepseek.com/v1
