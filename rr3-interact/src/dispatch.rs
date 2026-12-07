@@ -91,6 +91,10 @@ pub(crate) struct Rr3InteractDispatcher {
     face_tick_at: Instant,
     /// 弃帧累计（既有计数上报又有抽样留痕闸门：同一自增量，不引第二份状态）
     tts_pcm_bad: u32,
+    /// 显示出帧失败累计（批781）：显示是妆面件，draw 失败不退出；失败发生在
+    /// `face_tick_ms` 节拍上（缺省 250ms），逐帧打会持续写穿 per-unit 日志，
+    /// 故与弃帧共用同一闸门（首帧＋每 64 帧）。
+    face_bad: u32,
 }
 
 impl Rr3InteractDispatcher {
@@ -115,6 +119,7 @@ impl Rr3InteractDispatcher {
             act_rx,
             face_tick_at: Instant::now(),
             tts_pcm_bad: 0,
+            face_bad: 0,
         }
     }
 
@@ -229,6 +234,8 @@ impl Dispatcher for Rr3InteractDispatcher {
 
 impl Rr3InteractDispatcher {
     /// 表情帧节拍：到点重置节拍锚并出帧（显示是妆面件，draw 失败只点名不退出）。
+    /// 点名按首帧＋每 64 帧（批781）：失败挂在 `face_tick_ms` 节拍上，坏后端
+    /// 逐帧打会写穿 per-unit 日志；中间帧只计数，行内带累计数。
     fn rr3_face_tick(&mut self, now: Instant) {
         if self.face_tick_at.elapsed() < Duration::from_millis(self.cfg.face.face_tick_ms) {
             return;
@@ -237,9 +244,15 @@ impl Rr3InteractDispatcher {
         self.face_tick_at = now;
         let (expr, ix) = self.face.rr3_face_tick();
         let frame = face::rr3_face_frames(expr)[ix];
-        self.display
-            .draw(&frame)
-            .unwrap_or_else(|e| eprintln!("rr3-interact-face: 出帧失败: {e}"));
+        if let Err(e) = self.display.draw(&frame) {
+            self.face_bad = self.face_bad.saturating_add(1);
+            if rr3_bad_log_due(self.face_bad) {
+                eprintln!(
+                    "rr3-interact-face: 出帧失败（累计 {} 帧）: {e}",
+                    self.face_bad
+                );
+            }
+        }
     }
 }
 
@@ -247,8 +260,8 @@ impl Rr3InteractDispatcher {
 mod tests {
     use super::*;
 
-    /// 弃帧留痕闸门（B17 审计）：首帧必留、其后每 64 帧一条，中间帧只进计数——
-    /// 坏源连续弃帧时日志不爆、证据不断。
+    /// 弃帧/出帧留痕闸门（B17 审计，批781 扩到显示出帧）：首帧必留、其后每 64
+    /// 帧一条，中间帧只进计数——坏源连续失败时日志不爆、证据不断。
     #[test]
     fn bad_log_then_samples() {
         assert!(rr3_bad_log_due(1), "第一帧必须留痕");
