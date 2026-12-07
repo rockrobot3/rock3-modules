@@ -78,6 +78,11 @@ pub(crate) fn rr3_brain_model_row(doc: &Value) -> Result<Rr3ModelRow, String> {
     if rows.is_empty() {
         return rr3_model_legacy(doc);
     }
+    // 行名是面板可见身份（列表/按名操作都消费），逐行校验——不能只校验 active
+    // 行：非 active 行的坏名会让面板列出一行永远点不动的模型。
+    for r in rows {
+        rr3_row_name(r)?;
+    }
     rr3_model_act(rr3_model_pick(rows)?)
 }
 
@@ -139,7 +144,7 @@ fn rr3_model_pick(rows: &[Value]) -> Result<&Value, String> {
 /// active 行 → 投影四元组：mode 词表（api/local）、api_format（本批仅 openai）、
 /// base_url/model_id 非空 + API 根形制、api_key_ref 双源引用归一
 fn rr3_model_act(row: &Value) -> Result<Rr3ModelRow, String> {
-    let name = row.get("name").and_then(Value::as_str).unwrap_or("?");
+    let name = rr3_row_name(row)?;
     let mode = rr3_row_mode(name, row)?;
     rr3_row_fmt(name, row)?;
     let base_url = row
@@ -171,6 +176,18 @@ fn rr3_model_act(row: &Value) -> Result<Rr3ModelRow, String> {
         key_ref,
         mode: Some(mode),
     })
+}
+
+/// 行名（面板 ops 与错误文案的行身份）：缺键按 legacy 记 `?`，键在须非空字符串。
+/// 批807：错型/空串会让面板 `active` 回 null 且按名操作永远找不到该行——配置
+/// 看着合法、管理面静默失效，比缺名更该当场拒。
+fn rr3_row_name(row: &Value) -> Result<&str, String> {
+    let Some(v) = row.get("name") else {
+        return Ok("?");
+    };
+    v.as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| format!("模型行 name 须非空字符串，收到 {v}"))
 }
 
 /// 行 mode 词表（api/local；缺键缺省 api，键在须字符串，词表外点名带行名）。

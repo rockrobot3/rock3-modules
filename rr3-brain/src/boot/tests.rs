@@ -192,6 +192,23 @@ fn model_rej_violations() {
         e.contains("模型行 甲 api_format 须字符串"),
         "api_format 错型点名: {e}"
     );
+    // 批807：name 是面板行身份，错型/空串必须拒（否则 active 回 null、按名操作失效）
+    let bad_name_ty = format!(
+            "{cloud}[[rr3-brain.model]]\nname = 1\nbase_url = \"u1\"\nmodel_id = \"m1\"\nactive = true\n"
+        );
+    let e = rr3_brain_cfg_parse(&bad_name_ty).unwrap_err();
+    assert!(e.contains("name 须非空字符串"), "name 错型点名: {e}");
+    let empty_name = format!(
+            "{cloud}[[rr3-brain.model]]\nname = \"  \"\nbase_url = \"u1\"\nmodel_id = \"m1\"\nactive = true\n"
+        );
+    let e = rr3_brain_cfg_parse(&empty_name).unwrap_err();
+    assert!(e.contains("name 须非空字符串"), "name 空串点名: {e}");
+    // 非 active 行同样是面板可见行：坏名在 boot 即拒（不只校验 active 行）
+    let quiet_bad = format!(
+            "{cloud}[[rr3-brain.model]]\nname = \"甲\"\nbase_url = \"u1\"\nmodel_id = \"m1\"\nactive = true\n[[rr3-brain.model]]\nname = 2\nbase_url = \"u2\"\nmodel_id = \"m2\"\nactive = false\n"
+        );
+    let e = rr3_brain_cfg_parse(&quiet_bad).unwrap_err();
+    assert!(e.contains("name 须非空字符串"), "非 active 行坏名点名: {e}");
 }
 
 /// fallback 路径缺 cloud.llm_model 点名（只在无行表时必填）
