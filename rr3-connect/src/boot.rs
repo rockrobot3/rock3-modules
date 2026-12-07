@@ -149,13 +149,18 @@ fn rr3_conn_wifi_sect(v: &toml::Value) -> Result<toml::Value, String> {
         .ok_or_else(|| "config 缺 [rr3-connect.wifi] 段".to_string())
 }
 
-/// 段内非负整数键（缺键/类型错点名）。
+/// 段内非负整数键：缺键与类型/符号错分开点名（批808：键在却报"缺"会把
+/// 排障引向错方向；非法值带原值）。
 fn rr3_conn_u64_of(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u64, String> {
-    sect.get(key)
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get(key) else {
+        return Err(format!(
+            "config [rr3-connect.{sect_name}] 缺 {key}（非负整数）"
+        ));
+    };
+    v.as_integer()
         .filter(|n| *n >= 0)
         .map(|n| n as u64)
-        .ok_or_else(|| format!("config [rr3-connect.{sect_name}] 缺 {key}（非负整数）"))
+        .ok_or_else(|| format!("config [rr3-connect.{sect_name}] {key} 须为非负整数，收到 {v}"))
 }
 
 /// 轮询周期/超时的工程域（本轮审计）：0 周期不可折 1ms——那是 fork 风暴；
@@ -343,6 +348,15 @@ up = false
         assert!(e.contains("timeout_ms"), "缺字段点名: {e}");
         let e = rr3_conn_cfg_parse("garbage =\n").unwrap_err();
         assert!(e.contains("TOML"), "坏文本点名: {e}");
+        // 批808：键在但类型错不得报"缺"——带原值与"须为非负整数"
+        let e = rr3_conn_cfg_parse(
+            "[rr3-connect.wifi]\nlink_report_period_ms = 5000\ntimeout_ms = \"20000\"\n",
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("timeout_ms 须为非负整数") && e.contains("20000"),
+            "类型错点名原值: {e}"
+        );
     }
 
     /// bt 开机初值注入（N-1）：缺段回落 false（旧 config 兼容）、up=true

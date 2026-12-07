@@ -110,15 +110,17 @@ pub(super) fn rr3_brain_sect<'a>(doc: &'a Value, sect: &str) -> Result<&'a Value
         .ok_or_else(|| format!("config 缺 [rr3-brain.{sect}] 段"))
 }
 
-/// 段内字符串键（缺键/非串点名拒）。
+/// 段内字符串键：缺键报"缺"，键在但非串带原值点名（批808：错型不得报"缺"）。
 pub(super) fn rr3_req_str<'a>(
     sect: &'a Value,
     sect_name: &str,
     key: &str,
 ) -> Result<&'a str, String> {
-    sect.get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("config [rr3-brain.{sect_name}] 缺 {key}（字符串）"))
+    let Some(v) = sect.get(key) else {
+        return Err(format!("config [rr3-brain.{sect_name}] 缺 {key}（字符串）"));
+    };
+    v.as_str()
+        .ok_or_else(|| format!("config [rr3-brain.{sect_name}] {key} 须字符串，收到 {v}"))
 }
 
 /// 段内超时类数值键（缺键/非数/非有限/非正/超上界一律点名拒）：这些值最终

@@ -66,6 +66,15 @@ fn cfg_rej_miss_fields() {
     assert!(e.contains("缺 up"), "rail 缺 up 键点名: {e}");
     let e = rr3_power_cfg_parse("garbage =\n").unwrap_err();
     assert!(e.contains("TOML"), "坏文本点名: {e}");
+    // 批808：键在但类型错不得报"缺"——带原值点名
+    let e = rr3_power_cfg_parse(
+        "[rr3-power.battery]\nsample_period_ms = \"5000\"\nlow_voltage_mv = 3300\ncutoff_voltage_mv = 3150\n[rr3-power.charger]\nstate_period_ms = 2000\n[rr3-power.rail]\nup = false\ndomain = \"rail5v\"\nsample_period_ms = 1000\nmild_mv = 4600\nsevere_mv = 4400\nmax_age_ms = 0\n",
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("sample_period_ms 须为非负整数") && e.contains("5000"),
+        "类型错点名原值: {e}"
+    );
 }
 
 /// battery 两线次序（ADR-0027 裁定 1）：cutoff 必须严格 < low。

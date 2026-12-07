@@ -200,31 +200,46 @@ fn rr3_rail_domain(sect: &toml::Value) -> Result<String, String> {
         .ok_or_else(|| "config [rr3-power.rail] 缺 domain（非空字符串）".to_string())
 }
 
-/// `[rr3-power.<段>] <key>` 取 u16（0..=65535 整数；缺键/越界同文案点名）。
+/// `[rr3-power.<段>] <key>` 取 u16（0..=65535 整数；缺键报"缺"，键在但非法
+/// 带原值点名——批808：键在却报"缺"会把排障引向错方向）。
 fn rr3_u16(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u16, String> {
-    sect.get(key)
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get(key) else {
+        return Err(format!(
+            "config [rr3-power.{sect_name}] 缺 {key}（0–65535 整数）"
+        ));
+    };
+    v.as_integer()
         .filter(|n| *n >= 0 && *n <= u16::MAX as i64)
         .map(|n| n as u16)
-        .ok_or_else(|| format!("config [rr3-power.{sect_name}] 缺 {key}（0–65535 整数）"))
+        .ok_or_else(|| format!("config [rr3-power.{sect_name}] {key} 须为 0–65535 整数，收到 {v}"))
 }
 
 /// 取 u32（0..=u32::MAX 整数）。
 fn rr3_u32(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u32, String> {
-    sect.get(key)
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get(key) else {
+        return Err(format!(
+            "config [rr3-power.{sect_name}] 缺 {key}（0–4294967295 整数）"
+        ));
+    };
+    v.as_integer()
         .filter(|n| *n >= 0 && *n <= u32::MAX as i64)
         .map(|n| n as u32)
-        .ok_or_else(|| format!("config [rr3-power.{sect_name}] 缺 {key}（0–4294967295 整数）"))
+        .ok_or_else(|| {
+            format!("config [rr3-power.{sect_name}] {key} 须为 0–4294967295 整数，收到 {v}")
+        })
 }
 
 /// 取 u64（非负整数）。
 fn rr3_u64(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u64, String> {
-    sect.get(key)
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get(key) else {
+        return Err(format!(
+            "config [rr3-power.{sect_name}] 缺 {key}（非负整数）"
+        ));
+    };
+    v.as_integer()
         .filter(|n| *n >= 0)
         .map(|n| n as u64)
-        .ok_or_else(|| format!("config [rr3-power.{sect_name}] 缺 {key}（非负整数）"))
+        .ok_or_else(|| format!("config [rr3-power.{sect_name}] {key} 须为非负整数，收到 {v}"))
 }
 
 /// 周期键双界（批785 补上界）：低于下限折 [`RR3_MIN_PERIOD_MS`] 并打一行

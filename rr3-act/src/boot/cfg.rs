@@ -90,13 +90,16 @@ fn rr3_act_cfg_sect<'a>(v: &'a toml::Value, name: &str) -> Result<&'a toml::Valu
         .ok_or_else(|| format!("config 缺 [rr3-act.{name}] 段"))
 }
 
-/// 段内非负整数字段：缺键/类型错/负数一律点名 `[rr3-act.<段>] 缺 <键>`。
+/// 段内非负整数字段：缺键报"缺"，键在但类型/符号错报"须为非负整数"并带原值
+/// （批808：键在却报"缺"会把排障引向错方向）。
 fn rr3_act_cfg_u64(sect: &toml::Value, key: &str, name: &str) -> Result<u64, String> {
-    sect.get(key)
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get(key) else {
+        return Err(format!("config [rr3-act.{name}] 缺 {key}（非负整数）"));
+    };
+    v.as_integer()
         .filter(|n| *n >= 0)
         .map(|n| n as u64)
-        .ok_or_else(|| format!("config [rr3-act.{name}] 缺 {key}（非负整数）"))
+        .ok_or_else(|| format!("config [rr3-act.{name}] {key} 须为非负整数，收到 {v}"))
 }
 
 /// servo 段：只管时限/限速。行程键不在 config（批N3 件五门 g 收敛）：Rr3ServoCfg
@@ -189,15 +192,16 @@ fn rr3_loop_cap(hz: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// loop_hz 原始值（非负整数，下限 1）。
+/// loop_hz 原始值（非负整数，下限 1；缺键与错型分开点名）。
 fn rr3_act_loop_raw(sect: &toml::Value) -> Result<u64, String> {
-    Ok(sect
-        .get("loop_hz")
-        .and_then(toml::Value::as_integer)
+    let Some(v) = sect.get("loop_hz") else {
+        return Err("config [rr3-act.reflex] 缺 loop_hz（非负整数）".to_string());
+    };
+    let hz = v
+        .as_integer()
         .filter(|n| *n >= 0)
-        .map(|n| n as u64)
-        .ok_or("config [rr3-act.reflex] 缺 loop_hz（非负整数）")?
-        .max(1))
+        .ok_or_else(|| format!("config [rr3-act.reflex] loop_hz 须为非负整数，收到 {v}"))?;
+    Ok((hz as u64).max(1))
 }
 
 /// 灯效白名单子集（A-9）：数组逐元素必须是**在册契约值**，非在册值或非字符串

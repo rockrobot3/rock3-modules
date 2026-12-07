@@ -137,6 +137,12 @@ fn cfg_rej_miss_fields() {
     );
     let e = rr3_brain_cfg_parse("garbage =\n").unwrap_err();
     assert!(e.contains("TOML"), "坏文本点名: {e}");
+    // 批808：键在但非串不得报"缺"
+    let e = rr3_brain_cfg_parse(
+        "[rr3-brain.cloud]\nbase_url = 1\nasr_model = \"a\"\nllm_model = \"m\"\ntts_model = \"t\"\ntimeout_s = 20\n[rr3-brain.dialog]\n",
+    )
+    .unwrap_err();
+    assert!(e.contains("base_url 须字符串"), "非串点名: {e}");
 }
 
 /// 行表 fail-closed 四红：active 数≠1（两行/零行）、mode 不认、api_format 不认、
