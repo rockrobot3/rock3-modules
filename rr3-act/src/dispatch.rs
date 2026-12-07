@@ -37,10 +37,17 @@ const RR3_INTENT_TOPIC: &str = "rr3-brain/intent/result";
 /// 电压，避免第三真值点）。帧体 `{topic, reason:"battery-low", percent, voltage_mv}`。
 const RR3_SYSTEM_POWER_TOPIC: &str = "rr3-runtime/system/power";
 
+/// LED 写失败留痕闸（批800）：blink 节拍上的写失败会按半周期重试（约 4 行/秒），
+/// 坏 GPIO 持续存在时会写穿 per-unit 日志；首见＋每 64 次各一行并带累计数。
+const RR3_LED_BAD_LOG_EVERY: u32 = 64;
+
+/// LED 写失败计数键（随心跳归并，读面可点验；与留痕闸同源自增）。
+const RR3_LED_FAIL_KEY: &str = "led_write_fail";
+
 /// 主循环状态整体持有（自原 composite.rs 局部状态迁入，状态归属随分发走）：
-/// 11 字段 = 方案 §4.5 批5 七字段（servo_dev/relay_gpio/cfg/led_ctrl/servo_seq/
+/// 12 字段 = 方案 §4.5 批5 七字段（servo_dev/relay_gpio/cfg/led_ctrl/servo_seq/
 /// relay_seq/servo_gate）＋ led_gpio/axis/low_gate/tb 四项（批N30 计划册取证笔2：
-/// 方案定稿早于批C② 重铺与批N3/N5 演进，随批订正登记）。
+/// 方案定稿早于批C② 重铺与批N3/N5 演进，随批订正登记）＋ led_bad（批800 留痕闸）。
 pub(crate) struct Rr3ActDispatcher {
     servo_dev: Box<dyn Rr3PwmServo>,
     /// 裸句柄：led 节拍（on_tick）与 led/effect 点名（on_rpc）两路写
@@ -60,6 +67,8 @@ pub(crate) struct Rr3ActDispatcher {
     /// （Instant 单调毫秒，只看间隔不看绝对值；旧本地 SystemTime 实现自称"单调"
     /// 是误称（墙钟可回拨），已删）
     tb: Rr3TimeBase,
+    /// blink 写失败累计（批800）：留痕闸与心跳计数同源自增，不引第二份状态
+    led_bad: u32,
 }
 
 impl Rr3ActDispatcher {
@@ -102,6 +111,7 @@ impl Rr3ActDispatcher {
             servo_seq: 0,
             relay_seq: 0,
             tb: Rr3TimeBase::rr3_time_base_new(),
+            led_bad: 0,
         }
     }
 
@@ -241,16 +251,29 @@ impl Dispatcher for Rr3ActDispatcher {
 
     /// 帧无关节拍：led 节拍（自原 composite.rs 主循环逐字迁入，批I A-1 线程上收
     /// 组合件）：每圈先推状态机，眨眼到点即落电平（写失败折日志不退——妆面件）。
-    /// `now`/`bus` 实参 act 不消费——tb 字段承担毫秒时基（限速门/led 节拍/led
-    /// 点名三处同锚 `rr3_now_ms`，Instant 换算引入漂移违零改动，批N30 计划册裁定 5）。
-    fn on_tick(&mut self, _now: Instant, _bus: &BusHandle) -> Result<(), String> {
+    /// `now` 实参不消费——tb 字段承担毫秒时基（限速门/led 节拍/led 点名三处同锚
+    /// `rr3_now_ms`，Instant 换算引入漂移违零改动，批N30 计划册裁定 5）；`bus`
+    /// 只用于写失败计数（批800），发布面仍全在 on_rpc/on_event。
+    fn on_tick(&mut self, _now: Instant, bus: &BusHandle) -> Result<(), String> {
         if let Some(level) = led::rr3_led_tick(self.tb.rr3_now_ms(), &mut self.led_ctrl) {
-            self.led_gpio
-                .set(level)
-                .unwrap_or_else(|e| eprintln!("rr3-act-led: 翻转写电平失败: {e}"));
+            if let Err(e) = self.led_gpio.set(level) {
+                self.led_bad += 1;
+                bus.counter_bump(RR3_LED_FAIL_KEY, 1);
+                if rr3_led_log_due(self.led_bad) {
+                    eprintln!(
+                        "rr3-act-led: 翻转写电平失败（累计 {} 次，此后每 {RR3_LED_BAD_LOG_EVERY} 次再报）: {e}",
+                        self.led_bad
+                    );
+                }
+            }
         }
         Ok(())
     }
+}
+
+/// 写失败留痕闸：首见与每 64 次放行（计数在调用点自增，判定是纯函数）。
+fn rr3_led_log_due(n: u32) -> bool {
+    n == 1 || n.is_multiple_of(RR3_LED_BAD_LOG_EVERY)
 }
 
 impl Rr3ActDispatcher {
@@ -362,5 +385,21 @@ impl Rr3ActDispatcher {
             relay::RR3_RELAY_STATE_TOPIC,
             rpc::rr3_relay_state_body(self.relay_seq, on),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 留痕闸形状（批800）：首见必留，其后每 64 次，其余静默。
+    #[test]
+    fn led_log_due_shape() {
+        assert!(rr3_led_log_due(1), "首见必留");
+        assert!(!rr3_led_log_due(2));
+        assert!(!rr3_led_log_due(RR3_LED_BAD_LOG_EVERY - 1));
+        assert!(rr3_led_log_due(RR3_LED_BAD_LOG_EVERY));
+        assert!(!rr3_led_log_due(RR3_LED_BAD_LOG_EVERY + 1));
+        assert!(rr3_led_log_due(RR3_LED_BAD_LOG_EVERY * 3));
     }
 }
