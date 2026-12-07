@@ -217,16 +217,18 @@ fn rr3_bt_up_of(v: &toml::Value) -> Result<bool, String> {
     Ok(rr3_bt_flag(v)?.unwrap_or(false))
 }
 
-/// bt 段 up 键（段缺 = None；键在须布尔）。
+/// bt 段 up 键（段缺 = None；键缺/键在非布尔分开点名——批809：键在却报"缺"
+/// 会把排障引向错方向）。
 fn rr3_bt_flag(v: &toml::Value) -> Result<Option<bool>, String> {
-    v.get("rr3-connect")
-        .and_then(|s| s.get("bt"))
-        .map(|sect| {
-            sect.get("up")
-                .and_then(toml::Value::as_bool)
-                .ok_or_else(|| "config [rr3-connect.bt] 缺 up（布尔）".to_string())
-        })
-        .transpose()
+    let Some(sect) = v.get("rr3-connect").and_then(|s| s.get("bt")) else {
+        return Ok(None);
+    };
+    let Some(up) = sect.get("up") else {
+        return Err("config [rr3-connect.bt] 缺 up（布尔）".to_string());
+    };
+    up.as_bool()
+        .map(Some)
+        .ok_or_else(|| format!("config [rr3-connect.bt] up 须布尔，收到 {up}"))
 }
 
 /// 配网口令下限（缺键回落 8 = legacy；显式 0 按 1 拒放；越 64 拒 boot）。
@@ -369,12 +371,12 @@ up = false
         // up=true 生效
         let text = format!("{base}[rr3-connect.bt]\nup = true\n");
         assert!(rr3_conn_cfg_parse(&text).unwrap().1);
-        // 类型错点名
+        // 类型错点名（批809：键在带原值，不报"缺"）
         let text = format!("{base}[rr3-connect.bt]\nup = \"yes\"\n");
         let e = rr3_conn_cfg_parse(&text).unwrap_err();
         assert!(
-            e.contains("[rr3-connect.bt]") && e.contains("up"),
-            "类型错点名: {e}"
+            e.contains("up 须布尔") && e.contains("yes"),
+            "类型错点名原值与判据: {e}"
         );
     }
 }

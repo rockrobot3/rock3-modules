@@ -184,20 +184,24 @@ fn rr3_rail_fields(sect: &toml::Value) -> Result<Rr3RailCfg, String> {
     })
 }
 
-/// `up`：必填布尔（缺键/类型错点名）。
+/// `up`：必填布尔（缺键报"缺"，键在非布尔带原值点名——批809）。
 fn rr3_rail_up(sect: &toml::Value) -> Result<bool, String> {
-    sect.get("up")
-        .and_then(toml::Value::as_bool)
-        .ok_or_else(|| "config [rr3-power.rail] 缺 up（布尔）".to_string())
+    let Some(v) = sect.get("up") else {
+        return Err("config [rr3-power.rail] 缺 up（布尔）".to_string());
+    };
+    v.as_bool()
+        .ok_or_else(|| format!("config [rr3-power.rail] up 须布尔，收到 {v}"))
 }
 
-/// `domain`：必填非空字符串。
+/// `domain`：必填非空字符串（缺键报"缺"，键在非法带原值点名——批809）。
 fn rr3_rail_domain(sect: &toml::Value) -> Result<String, String> {
-    sect.get("domain")
-        .and_then(toml::Value::as_str)
+    let Some(v) = sect.get("domain") else {
+        return Err("config [rr3-power.rail] 缺 domain（非空字符串）".to_string());
+    };
+    v.as_str()
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
-        .ok_or_else(|| "config [rr3-power.rail] 缺 domain（非空字符串）".to_string())
+        .ok_or_else(|| format!("config [rr3-power.rail] domain 须非空字符串，收到 {v}"))
 }
 
 /// `[rr3-power.<段>] <key>` 取 u16（0..=65535 整数；缺键报"缺"，键在但非法

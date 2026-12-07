@@ -358,14 +358,13 @@ fn rr3_face_nonpt(face_sect: &toml::Value) -> Result<Vec<&'static str>, String> 
     Ok(non_pointable)
 }
 
-/// 不可点名数组键取址（缺键点名拒 boot）。
+/// 不可点名数组键取址（缺键报"缺"，键在非数组带原值点名——批809）。
 fn rr3_face_arr(face_sect: &toml::Value) -> Result<&Vec<toml::Value>, String> {
-    face_sect
-        .get("non_pointable")
-        .and_then(toml::Value::as_array)
-        .ok_or_else(|| {
-            "config [rr3-interact.face] 缺 non_pointable（不可点名表情数组）".to_string()
-        })
+    let Some(v) = face_sect.get("non_pointable") else {
+        return Err("config [rr3-interact.face] 缺 non_pointable（不可点名表情数组）".to_string());
+    };
+    v.as_array()
+        .ok_or_else(|| format!("config [rr3-interact.face] non_pointable 须数组，收到 {v}"))
 }
 
 /// 单项：必须是**在册契约值**的字符串（逐条点名拒 boot）。

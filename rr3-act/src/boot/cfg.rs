@@ -206,11 +206,14 @@ fn rr3_act_loop_raw(sect: &toml::Value) -> Result<u64, String> {
 
 /// 灯效白名单子集（A-9）：数组逐元素必须是**在册契约值**，非在册值或非字符串
 /// 逐条点名拒 boot（fail-closed）；键在而数组为空 = 本形态一条点名都不认（合法）。
+/// 批809：键在但非数组不再报"缺"（带原值点名）。
 fn rr3_act_cfg_effects(sect: &toml::Value) -> Result<Vec<Rr3LedEffect>, String> {
-    let arr = sect
-        .get("effects")
-        .and_then(toml::Value::as_array)
-        .ok_or("config [rr3-act.led] 缺 effects（灯效白名单数组）")?;
+    let Some(v) = sect.get("effects") else {
+        return Err("config [rr3-act.led] 缺 effects（灯效白名单数组）".to_string());
+    };
+    let arr = v
+        .as_array()
+        .ok_or_else(|| format!("config [rr3-act.led] effects 须为数组，收到 {v}"))?;
     rr3_effects_of(arr)
 }
 
@@ -241,11 +244,14 @@ fn rr3_act_effect_str(i: usize, e: &toml::Value) -> Result<&str, String> {
 
 /// 意图执行面开放集（A-9）：只认本模块**有执行臂**的在册意图主题
 /// （relay/set、servo/command），越界值逐条点名拒 boot（fail-closed）；空集合法。
+/// 批809：键在但非数组不再报"缺"（带原值点名）。
 fn rr3_act_cfg_topics(sect: &toml::Value) -> Result<Vec<String>, String> {
-    let arr = sect
-        .get("open_topics")
-        .and_then(toml::Value::as_array)
-        .ok_or("config [rr3-act.intent] 缺 open_topics（意图开放主题数组）")?;
+    let Some(v) = sect.get("open_topics") else {
+        return Err("config [rr3-act.intent] 缺 open_topics（意图开放主题数组）".to_string());
+    };
+    let arr = v
+        .as_array()
+        .ok_or_else(|| format!("config [rr3-act.intent] open_topics 须为数组，收到 {v}"))?;
     rr3_topics_of(arr)
 }
 

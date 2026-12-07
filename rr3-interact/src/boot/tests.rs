@@ -91,6 +91,9 @@ fn face_rej_bad_values() {
         )
         .unwrap_err();
     assert!(e.contains("非在册表情"), "自检期望在册外点名: {e}");
+    // 批809：数组键在但非数组不得报"缺"（带原值点名）
+    let e = rr3_itact_cfg_parse("[rr3-interact.face]\nnon_pointable = \"talk\"\n").unwrap_err();
+    assert!(e.contains("non_pointable 须数组"), "数组键类型错点名: {e}");
 }
 
 fn selftest_defaults() {

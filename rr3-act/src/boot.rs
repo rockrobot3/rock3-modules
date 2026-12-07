@@ -195,6 +195,20 @@ saturate_notice_ms = 500
             e.contains("loop_hz 须为非负整数"),
             "loop_hz 类型错点名: {e}"
         );
+        // 批809：数组键在但非数组不得报"缺"
+        let e = rr3_act_config_parse(
+            "[rr3-act.servo]\nmove_timeout_ms = 800\nstate_min_interval_ms = 50\n[rr3-act.led]\nblink_period_ms = 500\neffects = \"on\"\n[rr3-act.intent]\nopen_topics = []\n[rr3-act.reflex]\nloop_hz = 1000\nsaturate_notice_ms = 500\n",
+        )
+        .unwrap_err();
+        assert!(e.contains("effects 须为数组"), "effects 类型错点名: {e}");
+        let e = rr3_act_config_parse(
+            "[rr3-act.servo]\nmove_timeout_ms = 800\nstate_min_interval_ms = 50\n[rr3-act.led]\nblink_period_ms = 500\neffects = [\"on\"]\n[rr3-act.intent]\nopen_topics = \"relay/set\"\n[rr3-act.reflex]\nloop_hz = 1000\nsaturate_notice_ms = 500\n",
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("open_topics 须为数组"),
+            "open_topics 类型错点名: {e}"
+        );
     }
 
     /// loop_hz 越界拒 boot（0.0.5 批I A-3）：装不进 u32 的值点名拒绝，
