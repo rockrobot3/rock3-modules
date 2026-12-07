@@ -233,3 +233,38 @@ fn cfg_rej_miss_fields() {
     let cfg = rr3_itact_cfg_parse("[rr3-interact.face]\nnon_pointable = []\n").unwrap();
     assert!(cfg.face.non_pointable.is_empty());
 }
+
+/// 交互面时延上界（批786）：起播水位/表情节拍/面板读超时/调用超时四键越 60s
+/// 拒 boot（超大值 = 功能静默停更），上界本身合法。
+#[test]
+fn cfg_ms_ceiling() {
+    let text = |p: u64, f: u64, r: u64, c: u64| {
+        format!(
+            "[rr3-interact.player]\nprebuffer_ms = {p}\n[rr3-interact.face]\nnon_pointable = []\nface_tick_ms = {f}\n[rr3-interact.panel]\nread_timeout_ms = {r}\ncall_timeout_ms = {c}\n"
+        )
+    };
+    let cfg = rr3_itact_cfg_parse(&text(60_000, 60_000, 60_000, 60_000)).unwrap();
+    assert_eq!(cfg.player.prebuffer_ms, 60_000, "上界本身合法（水位）");
+    assert_eq!(cfg.face.face_tick_ms, 60_000, "上界本身合法（节拍）");
+    assert_eq!(cfg.panel.read_timeout_ms, 60_000);
+    assert_eq!(cfg.panel.call_timeout_ms, 60_000);
+    for (p, f, r, c, sect, key) in [
+        (
+            60_001u64,
+            250u64,
+            5_000u64,
+            5_000u64,
+            "player",
+            "prebuffer_ms",
+        ),
+        (500, 60_001, 5_000, 5_000, "face", "face_tick_ms"),
+        (500, 250, 60_001, 5_000, "panel", "read_timeout_ms"),
+        (500, 250, 5_000, 60_001, "panel", "call_timeout_ms"),
+    ] {
+        let e = rr3_itact_cfg_parse(&text(p, f, r, c)).unwrap_err();
+        assert!(
+            e.contains(sect) && e.contains(key) && e.contains("60000"),
+            "越界须点名段/键/上界: {e}"
+        );
+    }
+}

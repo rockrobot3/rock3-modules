@@ -9,6 +9,12 @@ use crate::panel::server::{
     RR3_SELFTEST_WIRING_EXPECTS,
 };
 
+/// 交互面时延键上界（ms，批786）：面板读写/起播水位/表情节拍都是交互面，
+/// 超过一分钟的时延在生产等于不可用——读超时长期占住并发槽、起播水位让 TTS
+/// 永不开始、节拍让动画冻结，且三者都是"进程 running 但功能停更"的静默故障。
+/// 越界按配置错拒 boot（下限仍按各键既有口径钳制/拒放）。
+const RR3_MAX_ITACT_MS: u64 = 60_000;
+
 /// 本模块 config 的汇总形状（自原 composite.rs 迁入，逐字）
 #[derive(Debug, Clone)]
 pub struct Rr3InteractCfg {
@@ -133,8 +139,19 @@ fn rr3_itact_player(v: &toml::Value) -> Result<Rr3PlayerCfg, String> {
 fn rr3_player_keys(p: &toml::Value, player: &mut Rr3PlayerCfg) -> Result<(), String> {
     let mut t = player.prebuffer_ms;
     rr3_cfg_u64(p, "prebuffer_ms", "player", &mut t)?;
+    rr3_itact_ms_cap("player", "prebuffer_ms", t)?;
     player.prebuffer_ms = t;
     player.volume_pct = rr3_itact_volume(p, player.volume_pct)?;
+    Ok(())
+}
+
+/// 交互面时延上界门：键名与段名进文案，越界即拒（不钳位——静默改意图更难查）。
+fn rr3_itact_ms_cap(sect: &str, key: &str, v: u64) -> Result<(), String> {
+    if v > RR3_MAX_ITACT_MS {
+        return Err(format!(
+            "config [rr3-interact.{sect}] {key} 须 ≤ {RR3_MAX_ITACT_MS}ms，收到 {v}（交互面时延超 1 分钟等于不可用）"
+        ));
+    }
     Ok(())
 }
 
@@ -165,6 +182,8 @@ fn rr3_itact_panel(v: &toml::Value) -> Result<Rr3PanelCfg, String> {
             rr3_cfg_u64(p, key, "panel", slot)?;
             *slot = (*slot).max(1);
         }
+        rr3_itact_ms_cap("panel", "read_timeout_ms", panel.read_timeout_ms)?;
+        rr3_itact_ms_cap("panel", "call_timeout_ms", panel.call_timeout_ms)?;
     }
     Ok(panel)
 }
@@ -292,6 +311,7 @@ fn rr3_itact_face(v: &toml::Value) -> Result<Rr3FaceCfg, String> {
     let mut face_tick_ms = 250u64;
     rr3_cfg_u64(face_sect, "face_tick_ms", "face", &mut face_tick_ms)?;
     let face_tick_ms = face_tick_ms.max(1);
+    rr3_itact_ms_cap("face", "face_tick_ms", face_tick_ms)?;
     let default_expr = rr3_face_default(face_sect)?;
     Ok(Rr3FaceCfg {
         non_pointable,
