@@ -276,12 +276,17 @@ fn wake_off_parses_full() {
     );
     assert_eq!(cfg.wake.ack, "在呢");
     assert_eq!(cfg.wake.followup_ms, 5000);
+    // 跟进窗上界（批795）：10min 本身合法；越界 = 唤醒门常开，拒 boot
+    let cfg =
+        rr3_brain_cfg_parse(&format!("{base}[rr3-brain.wake]\nfollowup_ms = 600000\n")).unwrap();
+    assert_eq!(cfg.wake.followup_ms, 600_000, "上界本身合法");
     for bad in [
         format!("{base}[rr3-brain.wake]\nenable = \"on\"\n"),
         format!("{base}[rr3-brain.wake]\nphrases = []\n"),
         format!("{base}[rr3-brain.wake]\nphrases = [1]\n"),
         format!("{base}[rr3-brain.wake]\nack = \"\"\n"),
         format!("{base}[rr3-brain.wake]\nfollowup_ms = -1\n"),
+        format!("{base}[rr3-brain.wake]\nfollowup_ms = 600001\n"),
     ] {
         assert!(rr3_brain_cfg_parse(&bad).is_err(), "应拒: {bad}");
     }

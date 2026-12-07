@@ -14,6 +14,10 @@ use serde_json::Value;
 /// 本件只保留 `[rr3-brain.wake]` 段的解析与缺省应用。
 pub(crate) use rr_intent_mech::wake::Rr3WakeCfg;
 
+/// 跟进窗上界（ms，批795）：跟进窗承接"刚说完的追问"；超过 10 分钟的窗
+/// 与"唤醒门常开"没有区别（任何语音都进 LLM），属策略被配置静默取消。
+const RR3_MAX_FOLLOWUP_MS: u64 = 600_000;
+
 /// `[rr3-brain.wake]` 段解析（可选段：缺段 = 关闭门控，缺省值见 [`Rr3WakeCfg`]；
 /// 类型错/短语表空/应答空一律 Err 点名——配置劣化不静默收编）。
 pub(super) fn rr3_wake_cfg_of(doc: &Value) -> Result<Rr3WakeCfg, String> {
@@ -53,12 +57,24 @@ const RR3_WAKE_SETS: [(&str, Rr3WakeSet); 4] = [
         Ok(())
     }),
     ("followup_ms", |c, v| {
-        c.followup_ms = v
+        let ms = v
             .as_u64()
             .ok_or_else(|| "config [rr3-brain.wake] followup_ms 须非负整数".to_string())?;
+        rr3_followup_cap(ms)?;
+        c.followup_ms = ms;
         Ok(())
     }),
 ];
+
+/// 跟进窗上界门：键名进文案，越界即拒（不钳位——写错的策略要让人看见）。
+fn rr3_followup_cap(ms: u64) -> Result<(), String> {
+    if ms > RR3_MAX_FOLLOWUP_MS {
+        return Err(format!(
+            "config [rr3-brain.wake] followup_ms 须 ≤{RR3_MAX_FOLLOWUP_MS}，收到 {ms}（超过 10 分钟的跟进窗等于唤醒门常开）"
+        ));
+    }
+    Ok(())
+}
 
 /// `ack`：非空字符串（trim 后空即拒）。
 pub(super) fn rr3_wake_ack(v: &Value) -> Result<String, String> {
