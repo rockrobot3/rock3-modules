@@ -268,3 +268,26 @@ fn cfg_ms_ceiling() {
         );
     }
 }
+
+/// 面板资源限额上界（批790）：连接数/头/体三键越界拒 boot（无界 = 线程栈与
+/// 请求内存的配置面敞口），三个上界本身合法。
+#[test]
+fn cfg_panel_ceiling() {
+    let text = |c: u64, h: u64, b: u64| {
+        format!(
+            "[rr3-interact.face]\nnon_pointable = []\n[rr3-interact.panel]\nmax_conns = {c}\nheader_limit = {h}\nbody_limit = {b}\n"
+        )
+    };
+    let cfg = rr3_itact_cfg_parse(&text(64, 65_536, 1_048_576)).unwrap();
+    assert_eq!(cfg.panel.max_conns, 64, "连接上界本身合法");
+    assert_eq!(cfg.panel.header_limit, 65_536);
+    assert_eq!(cfg.panel.body_limit, 1_048_576);
+    for (c, h, b, key) in [
+        (65u64, 8_192u64, 4_096u64, "max_conns"),
+        (8, 65_537, 4_096, "header_limit"),
+        (8, 8_192, 1_048_577, "body_limit"),
+    ] {
+        let e = rr3_itact_cfg_parse(&text(c, h, b)).unwrap_err();
+        assert!(e.contains(key), "越界须点名 {key}: {e}");
+    }
+}

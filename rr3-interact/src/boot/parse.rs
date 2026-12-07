@@ -15,6 +15,14 @@ use crate::panel::server::{
 /// 越界按配置错拒 boot（下限仍按各键既有口径钳制/拒放）。
 const RR3_MAX_ITACT_MS: u64 = 60_000;
 
+/// 面板资源限额上界（批790）：面板每连接一线程（线程栈按 MiB 计），并发上限
+/// 无界等于把栈内存交给对端；头/体限额无界则单请求可吃任意内存。面板是本地
+/// 运维面（缺省 8 连接 / 8KiB 头 / 4KiB 体），按 8×/8×/256× 收界：64 连接、
+/// 64KiB 头、1MiB 体——足够正常运维，又给不出资源耗尽的配置面。
+const RR3_MAX_PANEL_CONNS: u64 = 64;
+const RR3_MAX_HEADER_LIMIT: u64 = 64 * 1024;
+const RR3_MAX_BODY_LIMIT: u64 = 1024 * 1024;
+
 /// 本模块 config 的汇总形状（自原 composite.rs 迁入，逐字）
 #[derive(Debug, Clone)]
 pub struct Rr3InteractCfg {
@@ -182,10 +190,29 @@ fn rr3_itact_panel(v: &toml::Value) -> Result<Rr3PanelCfg, String> {
             rr3_cfg_u64(p, key, "panel", slot)?;
             *slot = (*slot).max(1);
         }
-        rr3_itact_ms_cap("panel", "read_timeout_ms", panel.read_timeout_ms)?;
-        rr3_itact_ms_cap("panel", "call_timeout_ms", panel.call_timeout_ms)?;
+        rr3_panel_caps(&panel)?;
     }
     Ok(panel)
+}
+
+/// 面板限额/时延域校验（单点）：解析主体只留一个 `?`，判定点集中在度量子件
+/// ——否则每加一个域界都把 `rr3_itact_panel` 的 CC 顶过基线。
+fn rr3_panel_caps(panel: &Rr3PanelCfg) -> Result<(), String> {
+    rr3_itact_ms_cap("panel", "read_timeout_ms", panel.read_timeout_ms)?;
+    rr3_itact_ms_cap("panel", "call_timeout_ms", panel.call_timeout_ms)?;
+    rr3_panel_cap("max_conns", panel.max_conns, RR3_MAX_PANEL_CONNS)?;
+    rr3_panel_cap("header_limit", panel.header_limit, RR3_MAX_HEADER_LIMIT)?;
+    rr3_panel_cap("body_limit", panel.body_limit, RR3_MAX_BODY_LIMIT)
+}
+
+/// 面板资源限额上界门：键名进文案，越界即拒（不钳位——写错的意图要让人看见）。
+fn rr3_panel_cap(key: &str, v: u64, max: u64) -> Result<(), String> {
+    if v > max {
+        return Err(format!(
+            "config [rr3-interact.panel] {key} 须 ≤{max}，收到 {v}（面板资源限额无上界会吃线程栈/请求内存）"
+        ));
+    }
+    Ok(())
 }
 
 /// selftest 段（批N4 件五 I-17/M-10）：段缺省回落 legacy 期望（"happy"）；
