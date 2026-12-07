@@ -75,12 +75,23 @@ fn rr3_secrets_text(path: &Path) -> Result<Option<String>, String> {
     Ok(Some(rr3_secret_slurp(path, &mut f)?))
 }
 
-/// 文件全文读尽（打开失败已由调用方分类）。
+/// 文件全文读尽（打开失败已由调用方分类）：体量按共享上界
+/// [`rr3mod::RR3_SECRETS_FILE_MAX`] 拒坏档——运行期读面的内存不得由文件体量
+/// 决定（批811：损坏/误指的大文件会在面板线程里被整读）。
 fn rr3_secret_slurp(path: &Path, f: &mut File) -> Result<String, String> {
-    let mut text = String::new();
-    f.read_to_string(&mut text)
+    let max = rr3mod::RR3_SECRETS_FILE_MAX;
+    let mut bytes = Vec::new();
+    f.by_ref()
+        .take(max + 1)
+        .read_to_end(&mut bytes)
         .map_err(|e| format!("读 {} 失败: {e}", path.display()))?;
-    Ok(text)
+    if bytes.len() as u64 > max {
+        return Err(format!(
+            "{} 过大（> 上限 {max} 字节，按坏档拒读）",
+            path.display()
+        ));
+    }
+    String::from_utf8(bytes).map_err(|e| format!("读 {} 失败（非 UTF-8）: {e}", path.display()))
 }
 
 /// 打开失败分类：文件不存在回 None（首次使用是常态），其余回错。
@@ -306,6 +317,18 @@ mod tests {
             bad,
             "原文件不得被改写"
         );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// 体量上界（批811）：超过共享上界的 secrets 文件按坏档拒读——运行期读面
+    /// 的内存不得由文件体量决定。
+    #[test]
+    fn read_rej_oversize() {
+        let path = tmp_secrets("oversize");
+        let big = vec![b'a'; (rr3mod::RR3_SECRETS_FILE_MAX + 1) as usize];
+        std::fs::write(&path, &big).unwrap();
+        let e = rr3_secrets_read(&path).unwrap_err();
+        assert!(e.contains("过大"), "超界须点名坏档: {e}");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

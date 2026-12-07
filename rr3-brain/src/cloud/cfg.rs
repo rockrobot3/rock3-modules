@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! 云档、密钥双源与 secrets 现读（含 key_ref 语法与就位判据）。
 
+use std::io::Read;
+
 use serde_json::Value;
 
 use crate::boot::Rr3LlmMode;
@@ -92,14 +94,29 @@ fn rr3_secrets_def_path() -> String {
 
 /// secrets 文件现读 ref（面板维护面）：每次调用现读——面板填完下一轮即生效，无需
 /// 重启。缺文件/缺键/坏 json/值非串一律 None，容忍与否由调用方裁定（real 档缺
-/// key 报错只点名 ref，不回显任何值）。
+/// key 报错只点名 ref，不回显任何值）。体量按共享上界
+/// [`rr3mod::RR3_SECRETS_FILE_MAX`] 收口：超界与读失败同折 None——云调用在对话
+/// 轮内同步执行，内存不得由文件体量决定（批811）。
 pub(crate) fn rr3_secrets_get(reference: &str) -> Option<String> {
     let path = std::env::var(RR3_SECRETS_FILE_ENV).unwrap_or_else(|_| rr3_secrets_def_path());
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = rr3_secrets_text(&path)?;
     let data: Value = serde_json::from_str(&text).ok()?;
     let val = data.get("keys")?.get(reference)?.as_str()?;
     let val = val.trim();
     Some(val).filter(|s| !s.is_empty()).map(|s| s.to_string())
+}
+
+/// 带帽读尽 secrets 文本：读失败/超上界/非 UTF-8 一律 None（与坏 json 同档）。
+fn rr3_secrets_text(path: &str) -> Option<String> {
+    let f = std::fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    f.take(rr3mod::RR3_SECRETS_FILE_MAX + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > rr3mod::RR3_SECRETS_FILE_MAX {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
 }
 
 /// 裸名 ref 取值：`env:VAR` → 环境变量；裸名 → secrets 文件（每次调用现读）。

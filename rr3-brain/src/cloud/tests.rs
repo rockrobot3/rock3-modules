@@ -72,6 +72,15 @@ fn secrets_get_lazily() {
     assert_eq!(rr3_secrets_get("没有的"), None, "缺键 None");
     std::env::set_var(RR3_SECRETS_FILE_ENV, dir.join("不存在.json"));
     assert_eq!(rr3_secrets_get("任意"), None, "缺文件 None");
+    // 批811：超过共享上界的文件按坏档 None（运行期内存不由文件体量决定）
+    let big = dir.join("big.json");
+    std::fs::write(
+        &big,
+        vec![b'a'; (rr3mod::RR3_SECRETS_FILE_MAX + 1) as usize],
+    )
+    .unwrap();
+    std::env::set_var(RR3_SECRETS_FILE_ENV, &big);
+    assert_eq!(rr3_secrets_get("任意"), None, "超上界按坏档 None");
     std::env::remove_var(RR3_SECRETS_FILE_ENV);
     let _ = std::fs::remove_dir_all(&dir);
 }
