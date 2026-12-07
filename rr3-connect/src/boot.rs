@@ -225,16 +225,18 @@ fn rr3_bt_flag(v: &toml::Value) -> Result<Option<bool>, String> {
 }
 
 /// 配网口令下限（缺键回落 8 = legacy；显式 0 按 1 拒放；越 64 拒 boot）。
+/// 批803：键在但类型/符号错必须拒——旧版 `unwrap_or(8)` 把"写了字符串或负数"
+/// 静默当成"没写"，运维以为下限 12 实际仍是 8（与 bt/超时键的 fail-closed 不一致）。
 fn rr3_min_pass_len_of(sect: &toml::Value) -> Result<u64, String> {
-    let v = sect
-        .get("min_pass_len")
-        .and_then(toml::Value::as_integer)
-        .filter(|n| *n >= 0)
-        .map(|n| n as u64)
-        .unwrap_or(8)
-        .max(1);
-    rr3_pass_len_cap(v)?;
-    Ok(v)
+    let Some(raw) = sect.get("min_pass_len") else {
+        return Ok(8);
+    };
+    let n =
+        raw.as_integer().filter(|n| *n >= 0).ok_or_else(|| {
+            format!("config [rr3-connect.wifi] min_pass_len 须为非负整数，收到 {raw}")
+        })? as u64;
+    rr3_pass_len_cap(n)?;
+    Ok(n.max(1))
 }
 
 /// 口令下限上界门：WPA 口令最长 64，更大下限会让配网永远拒收（键名进文案）。
@@ -297,6 +299,19 @@ up = false
         assert!(
             e.contains("min_pass_len") && e.contains("64"),
             "越上界点名: {e}"
+        );
+        // 批803：键在但类型/符号错必须拒，不许静默回落到 legacy 8
+        let text = format!("{base}min_pass_len = \"12\"\n");
+        let e = rr3_conn_cfg_parse(&text).unwrap_err();
+        assert!(
+            e.contains("min_pass_len") && e.contains("非负整数"),
+            "类型错点名: {e}"
+        );
+        let text = format!("{base}min_pass_len = -1\n");
+        let e = rr3_conn_cfg_parse(&text).unwrap_err();
+        assert!(
+            e.contains("min_pass_len") && e.contains("-1"),
+            "负值点名: {e}"
         );
     }
 
