@@ -62,6 +62,9 @@ fn cfg_rej_doa_domains() {
         "[rr3-sense.vad]\nrms_start = 32768\n",
         "[rr3-sense.vad]\nrms_start = 1500\nrms_tail = 1600\n",
         "[rr3-sense.vad]\nrms_tail = -1\n",
+        // 批793：起音/判停窗超 1min = VAD 永不发沿（对话起不来 / 语音段收不了尾）
+        "[rr3-sense.vad]\nsilence_tail_ms = 60001\n",
+        "[rr3-sense.vad]\nmin_speech_ms = 60001\n",
         "[rr3-sense.doa]\nbin_threshold_deg = -1\n",
         "[rr3-sense.doa]\nbin_threshold_deg = 181\n",
         "[rr3-sense.reflex]\ndeadband_deg = -1\n",
@@ -74,8 +77,12 @@ fn cfg_rej_doa_domains() {
     ] {
         assert!(rr3_sense_cfg_parse(text).is_err(), "必须拒: {text}");
     }
-    // 上界本身合法（含门控尾窗取满）
+    // 上界本身合法（含门控尾窗取满、VAD 两窗取满）
     assert!(rr3_sense_cfg_parse("[rr3-sense.reflex]\ngate_tail_ms = 600000\n").is_ok());
+    assert!(rr3_sense_cfg_parse(
+        "[rr3-sense.vad]\nsilence_tail_ms = 60000\nmin_speech_ms = 60000\n"
+    )
+    .is_ok());
     assert!(rr3_sense_cfg_parse(
         "[rr3-sense.audio]\nsample_rate = 48000\nchannels = 2\nframe_ms = 10\n"
     )

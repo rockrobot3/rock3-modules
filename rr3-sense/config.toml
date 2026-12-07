@@ -10,9 +10,9 @@ channels = 1
 frame_ms = 20        # <1 无节拍意义，模块侧收敛 20 并留痕
 
 [rr3-sense.vad]
-rms_start = 1500        # 起音阈值
-silence_tail_ms = 700   # 判停尾静音
-min_speech_ms = 200
+rms_start = 1500        # 起音阈值（0..=32767）
+silence_tail_ms = 700   # 判停尾静音（0..=60000；超上界 VAD 永不发 Offset）
+min_speech_ms = 200     # 最短语音（0..=60000；超上界 VAD 永不发 Onset）
 
 [rr3-sense.doa]
 bin_threshold_deg = 30  # DoA 三档边界（S-5：阈值数据化，件内常量已迁出）

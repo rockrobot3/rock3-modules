@@ -22,6 +22,12 @@ const RR3_MAX_RING_SAMPLES: u128 = 8 * 1024 * 1024;
 /// 没有语义，超界即配置错，装载期点名拒（与 frame_ms/window_ms 同一 fail-closed 口径）。
 const RR3_MAX_STRATEGY_MS: u64 = 600_000;
 
+/// VAD 时间窗上界（ms，批793）：起音窗与判停窗是状态机的边沿判据——超长
+/// `min_speech_ms` 让 Onset 永不发生（对话起不来）、超长 `silence_tail_ms`
+/// 让 Offset 永不发生（语音段收不了尾），两者都是"进程活着但功能静默停更"；
+/// 一句话的起音/判停窗超过 1min 没有语音语义，越界即配置错。
+const RR3_MAX_VAD_MS: u64 = 60_000;
+
 /// 采集/判据面不变量（解析后统一校验，默认值同过一遍）：全部 fail-closed，
 /// 错误文案点名键、收到值与合法域。
 pub(super) fn rr3_sense_cfg_check(cfg: &Rr3SenseConfig) -> Result<(), String> {
@@ -105,6 +111,17 @@ fn rr3_vad_cap_check(vad: &Rr3VadConfig) -> Result<(), String> {
         return Err(format!(
             "[rr3-sense.vad] rms_tail 不得高于 rms_start（收尾阈值须形成滞回），收到 tail={} start={}",
             vad.rms_tail, vad.rms_start
+        ));
+    }
+    rr3_vad_ms_cap("silence_tail_ms", vad.silence_tail_ms)?;
+    rr3_vad_ms_cap("min_speech_ms", vad.min_speech_ms)
+}
+
+/// VAD 单时间窗上界（键名进文案，越界即拒——超长窗 = 边沿永不发生）。
+fn rr3_vad_ms_cap(key: &str, v: u64) -> Result<(), String> {
+    if v > RR3_MAX_VAD_MS {
+        return Err(format!(
+            "[rr3-sense.vad] {key} 须在 0..={RR3_MAX_VAD_MS}，收到 {v}（超长窗会让 VAD 永不发沿）"
         ));
     }
     Ok(())
