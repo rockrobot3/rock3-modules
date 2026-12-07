@@ -244,6 +244,31 @@ saturate_notice_ms = 18446744073709551615
         );
     }
 
+    /// 舵机时限/观测节拍双界（批787）：`move_timeout_ms` 0（无时限）与 >10s
+    /// 拒；`state_min_interval_ms`/`blink_period_ms` 超 1min 拒（节拍停更）；
+    /// 三个上界本身合法。
+    #[test]
+    fn cfg_rej_time_bounds() {
+        let text = |mv: u64, st: u64, bl: u64| {
+            format!(
+                "[rr3-act.servo]\nmove_timeout_ms = {mv}\nstate_min_interval_ms = {st}\n[rr3-act.led]\nblink_period_ms = {bl}\neffects = [\"on\"]\n[rr3-act.intent]\nopen_topics = []\n[rr3-act.reflex]\nloop_hz = 1000\nsaturate_notice_ms = 500\n"
+            )
+        };
+        let cfg = rr3_act_config_parse(&text(10_000, 60_000, 60_000)).unwrap();
+        assert_eq!(cfg.servo.move_timeout_ms, 10_000, "时限上界本身合法");
+        assert_eq!(cfg.servo.state_min_interval_ms, 60_000);
+        assert_eq!(cfg.led.blink_period_ms, 60_000);
+        for (mv, st, bl, key) in [
+            (0u64, 50u64, 500u64, "move_timeout_ms"),
+            (10_001, 50, 500, "move_timeout_ms"),
+            (800, 60_001, 500, "state_min_interval_ms"),
+            (800, 50, 60_001, "blink_period_ms"),
+        ] {
+            let e = rr3_act_config_parse(&text(mv, st, bl)).unwrap_err();
+            assert!(e.contains(key), "越界须点名 {key}: {e}");
+        }
+    }
+
     /// A-9 fail-closed：灯效白名单子集与意图开放集逐条点名——缺键/类型错/
     /// 越界值都拒 boot（空数组合法，另行覆盖）
     #[test]

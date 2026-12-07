@@ -39,6 +39,17 @@ const RR3_MAX_LOOP_HZ: u32 = 1_000;
 /// 语义失真）；超 10min 的连续饱和通告窗在生产无意义，超界即配置错点名拒。
 const RR3_MAX_NOTICE_MS: u64 = 600_000;
 
+/// 舵机指令时限上界（ms，批787）：`move_timeout_ms` 是"超时即停，不给堵转
+/// 留机会"的策略上限——0 等于无时限（任何显式 move_ms 也被拒，缺省路径还会
+/// 回 0 让下游收到"无时限"）；SG90 全行程 <1s，10s 已是十倍余量。两者都按
+/// 配置错拒 boot，不钳位。
+const RR3_MAX_MOVE_MS: u64 = 10_000;
+
+/// 观测/妆面节拍上界（ms，批787）：servo/state 限速间隔与 led blink 周期
+/// 超过一分钟等于停更（状态流不再刷新、灯不再闪），与 rrd/connect/power
+/// 的"节拍必须可见"口径同族；越界拒 boot。
+const RR3_MAX_TICK_MS: u64 = 60_000;
+
 /// TOML 文本 → Rr3ActCfg。手工下钻不引 serde derive：字段个位数，
 /// 点名缺字段的文案比派生宏的默认报错可读。
 pub(crate) fn rr3_act_config_parse(text: &str) -> Result<Rr3ActCfg, String> {
@@ -93,20 +104,46 @@ fn rr3_act_cfg_u64(sect: &toml::Value, key: &str, name: &str) -> Result<u64, Str
 /// 档案真值），config 出现任何行程键 = 读者零的死键，装配期（rrd assemble scan）
 /// 与 CI 门 ⑨-e 双面执法，此处不再解析。
 fn rr3_act_servo(sect: &toml::Value) -> Result<Rr3ServoCfg, String> {
+    let move_timeout_ms = rr3_act_cfg_u64(sect, "move_timeout_ms", "servo")?;
+    rr3_act_move_cap(move_timeout_ms)?;
+    let state_min_interval_ms = rr3_act_cfg_u64(sect, "state_min_interval_ms", "servo")?;
+    rr3_act_tick_cap("servo", "state_min_interval_ms", state_min_interval_ms)?;
     Ok(Rr3ServoCfg {
         // 行程占位（批N3 件五）：真值由装配段 rr3_act_run 用执行轴状态注入
         // 覆填（cfg.servo.angle_min/max_deg = axis.lo/hi_deg），此处不解析
         angle_min_deg: 0,
         angle_max_deg: 180,
-        move_timeout_ms: rr3_act_cfg_u64(sect, "move_timeout_ms", "servo")?,
-        state_min_interval_ms: rr3_act_cfg_u64(sect, "state_min_interval_ms", "servo")?,
+        move_timeout_ms,
+        state_min_interval_ms,
     })
+}
+
+/// 舵机时限双界：0 = 无时限是策略漏洞，>10s 的动作本身即故障。
+fn rr3_act_move_cap(ms: u64) -> Result<(), String> {
+    if ms == 0 || ms > RR3_MAX_MOVE_MS {
+        return Err(format!(
+            "config [rr3-act.servo] move_timeout_ms 须在 1..={RR3_MAX_MOVE_MS}，收到 {ms}（0 = 无时限，堵转无保护；超上界动作本身即故障）"
+        ));
+    }
+    Ok(())
+}
+
+/// 观测/妆面节拍上界门：段名与键名进文案，越界即拒（不钳位）。
+fn rr3_act_tick_cap(sect: &str, key: &str, ms: u64) -> Result<(), String> {
+    if ms > RR3_MAX_TICK_MS {
+        return Err(format!(
+            "config [rr3-act.{sect}] {key} 须 ≤ {RR3_MAX_TICK_MS}，收到 {ms}（超过 1 分钟的节拍等于停更）"
+        ));
+    }
+    Ok(())
 }
 
 /// led 段：眨眼周期下限 1ms（0 为无意义自旋），灯效白名单子集见 `rr3_act_cfg_effects`。
 fn rr3_act_led(sect: &toml::Value) -> Result<Rr3LedCfg, String> {
+    let blink_period_ms = rr3_act_cfg_u64(sect, "blink_period_ms", "led")?.max(1);
+    rr3_act_tick_cap("led", "blink_period_ms", blink_period_ms)?;
     Ok(Rr3LedCfg {
-        blink_period_ms: rr3_act_cfg_u64(sect, "blink_period_ms", "led")?.max(1),
+        blink_period_ms,
         effects: rr3_act_cfg_effects(sect)?,
     })
 }
