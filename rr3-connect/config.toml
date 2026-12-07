@@ -7,8 +7,8 @@
 # 与总段 log_level；timeout_ms 迁入 wifi 段并实装生效点 = nmcli 子进程超时。
 
 [rr3-connect.wifi]
-link_report_period_ms = 5000
-timeout_ms = 20000          # nmcli 子进程超时（N-2 实装：管住 net/link 最坏翻转延迟）
+link_report_period_ms = 5000 # 链路上报周期（100..=3600000；低于下限钳位留痕，越上限拒 boot——摘要停更）
+timeout_ms = 20000          # nmcli 子进程超时（1000..=60000；低于下限抬到 1s，越上限拒 boot）
 min_pass_len = 8            # 配网口令下限（批N4 件五 N-11①/M-6：组合件码内 pass.len()<8
                             # 数据化——口令规则是策略，现场放宽到 6 位是合法需求；
                             # 缺键回落 8 = legacy 语义，显式 0 按 1 拒放）

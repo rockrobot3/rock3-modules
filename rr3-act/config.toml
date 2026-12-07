@@ -5,11 +5,11 @@
 # hardware/<形态>/axis/<instance>.toml 的 lo_deg/hi_deg/center_deg，经
 # RR3_ACT_AXIS_STATE 注入模块（唯一真值点；config 出现行程键 = 读者零的死键，
 # 装配期与 CI 门 ⑨-e 双面执法）。本节只剩时限/限速两策略键。
-move_timeout_ms = 800     # 超时即停，不给堵转留机会
-state_min_interval_ms = 50 # servo/state 限速：两次发布的最小间隔
+move_timeout_ms = 800     # 超时即停，不给堵转留机会（1..=10000；0 与越上限拒 boot）
+state_min_interval_ms = 50 # servo/state 限速：两次发布的最小间隔（0..=60000）
 
 [rr3-act.led]
-blink_period_ms = 500     # blink 一个亮灭周期，亮/灭各占一半
+blink_period_ms = 500     # blink 一个亮灭周期，亮/灭各占一半（1..=60000；0 折 1）
 # 灯效白名单（0.0.5 批M MC-10 A-9）：本形态接受哪个**子集**——值本身
 # on/off/blink 是契约字面量（件侧映射不许改），可注入的是集合。非在册值
 # 或非字符串逐条拒 boot（fail-closed）；键在而没有元素 = 本形态一条点名都不认。

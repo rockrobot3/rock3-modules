@@ -9,12 +9,12 @@
 # MC-5 低电禁动（触发阈 = low_voltage_mv），见方案 §20 第 2 条。
 
 [rr3-power.battery]
-sample_period_ms = 5000
+sample_period_ms = 5000    # 采样周期（100..=3600000；低于下限钳位留痕，越上限拒 boot——保护面停更）
 low_voltage_mv = 3300
 cutoff_voltage_mv = 3150
 
 [rr3-power.charger]
-state_period_ms = 2000
+state_period_ms = 2000     # 同上域（100..=3600000）
 
 # 批N2 件五（P-9 归属搬家）：rail 段全键必填——up=false 时其余键惰性但显式写
 # （F-6：合法不适用也要写出来，统一解析路径无分支）。取值与 host 档
@@ -24,7 +24,7 @@ state_period_ms = 2000
 [rr3-power.rail]
 up = false
 domain = "rail5v"
-sample_period_ms = 1000
+sample_period_ms = 1000    # 同上域（100..=3600000）
 mild_mv = 4600
 severe_mv = 4400
 max_age_ms = 0

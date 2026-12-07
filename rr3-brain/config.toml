@@ -54,7 +54,8 @@ call_timeout_s = 30.0
 # 依赖 sense 的 Offset 边沿；留键会让人以为它在生效）。
 # 0.0.5 批I B-8：max_turn_chars 删除（在册无读者；实装截断随真用例回归）。
 # 一轮 utterance 的时长上限：连续语音无 offset 边沿时也要有界
-# （继承 legacy asr_begin(max_seconds) 的精神，ADR-0014 裁定 3）
+# （继承 legacy asr_begin(max_seconds) 的精神，ADR-0014 裁定 3）。
+# 值域 1..=60000（boot 与 ops/set 同判据；越上限 = 话轮永不封顶，拒）。
 max_utterance_ms = 8000
 
 [rr3-brain.wake]
