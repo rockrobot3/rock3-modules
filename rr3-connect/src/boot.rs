@@ -97,6 +97,11 @@ fn rr3_prov_of(store_backend: &str, ssid: Option<Rr3SsidText>) -> Rr3Provision {
 /// 链路轮询周期下限（ms）：0/极小值会让 nmcli 子进程每秒被 fork 上千次，
 /// 把 CPU 与 fork 预算吃光；100ms 是"响应可见"与"不制造 fork 风暴"的折中。
 const RR3_MIN_LINK_PERIOD_MS: u64 = 100;
+/// 链路摘要周期上界（ms）：这条流是面板链路卡片的唯一数据源，超过一小时的
+/// 同态保底等于静默停更；且 `now + period` 在超大配置下会溢出 `Instant`
+/// （panic 在 on_tick 里，整模块被判死）。越界按配置错拒 boot，不钳位——
+/// 钳位会让"写的值和跑的值"不一致，静默改意图比拒绝更难查。
+const RR3_MAX_LINK_PERIOD_MS: u64 = 3_600_000;
 /// nmcli 子进程超时下限（ms）：低于 1s 的"超时"在正常调度抖动下也必然触发，
 /// 等于把每一次链路读数判成失败。
 const RR3_MIN_NM_TIMEOUT_MS: u64 = 1_000;
@@ -155,7 +160,18 @@ fn rr3_conn_u64_of(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u64
 /// 超时越上界直接拒（配置错，不猜意图）。
 fn rr3_link_period_of(sect: &toml::Value) -> Result<u64, String> {
     let raw = rr3_conn_u64_of(sect, "link_report_period_ms", "wifi")?;
+    rr3_period_cap(raw)?;
     Ok(rr3_period_floor(raw))
+}
+
+/// 周期上界门（防摘要停更与 `Instant` 溢出，越界即配置错拒 boot）。
+fn rr3_period_cap(raw: u64) -> Result<(), String> {
+    if raw > RR3_MAX_LINK_PERIOD_MS {
+        return Err(format!(
+            "config [rr3-connect.wifi] link_report_period_ms 须在 {RR3_MIN_LINK_PERIOD_MS}..={RR3_MAX_LINK_PERIOD_MS}，收到 {raw}"
+        ));
+    }
+    Ok(())
 }
 
 /// 上报周期下限钳位（防 nmcli fork 风暴），低于下限即点名并抬到下限。
@@ -255,8 +271,9 @@ up = false
         );
     }
 
-    /// 轮询周期/超时工程域（本轮审计）：0 周期钳 100ms（防 nmcli fork 风暴），
-    /// 超时 <1s 抬到 1s、>60s 拒（恒失败与拖心跳都是配置错）。
+    /// 轮询周期/超时工程域（批784 补周期上界）：0 周期钳 100ms（防 nmcli fork
+    /// 风暴）、>1h 拒（摘要停更与 Instant 溢出都是配置错）；超时 <1s 抬到 1s、
+    /// >60s 拒（恒失败与拖心跳都是配置错）。
     #[test]
     fn cfg_period_domains() {
         let text = |p: u64, t: u64| {
@@ -265,6 +282,10 @@ up = false
         let (cfg, _) = rr3_conn_cfg_parse(&text(0, 0)).unwrap();
         assert_eq!(cfg.link_report_period_ms, 100, "0 周期钳 100ms");
         assert_eq!(cfg.timeout_ms, 1000, "0 超时抬到 1s");
+        let (cfg, _) = rr3_conn_cfg_parse(&text(3_600_000, 20_000)).unwrap();
+        assert_eq!(cfg.link_report_period_ms, 3_600_000, "上界本身合法");
+        let e = rr3_conn_cfg_parse(&text(3_600_001, 20_000)).unwrap_err();
+        assert!(e.contains("link_report_period_ms"), "周期越上界必须拒: {e}");
         let e = rr3_conn_cfg_parse(&text(5000, 60_001)).unwrap_err();
         assert!(e.contains("timeout_ms"), "超上界必须拒: {e}");
     }
