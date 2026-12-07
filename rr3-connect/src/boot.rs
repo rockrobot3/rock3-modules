@@ -102,6 +102,9 @@ const RR3_MIN_LINK_PERIOD_MS: u64 = 100;
 /// （panic 在 on_tick 里，整模块被判死）。越界按配置错拒 boot，不钳位——
 /// 钳位会让"写的值和跑的值"不一致，静默改意图比拒绝更难查。
 const RR3_MAX_LINK_PERIOD_MS: u64 = 3_600_000;
+/// 配网口令下限上界（批794）：WPA 口令形态最长 64（64-hex PSK），更大的下限
+/// 没有任何合法口令能满足——配网会被静默全拒（功能停更）；越界拒 boot。
+const RR3_MAX_PASS_LEN: u64 = 64;
 /// nmcli 子进程超时下限（ms）：低于 1s 的"超时"在正常调度抖动下也必然触发，
 /// 等于把每一次链路读数判成失败。
 const RR3_MIN_NM_TIMEOUT_MS: u64 = 1_000;
@@ -134,7 +137,7 @@ fn rr3_conn_link_of(wifi_sect: &toml::Value) -> Result<Rr3LinkCfg, String> {
         // 配网口令下限（N-11①/M-6，批N4 件五数据化）：缺键回落 8 = legacy
         // 语义（已部署旧 config 兼容，同 bt 段缺段回落口径）；显式给值时
         // 必须 ≥1（0 = 无下限是策略漏洞，不当合法配置放行）
-        min_pass_len: rr3_min_pass_len_of(wifi_sect),
+        min_pass_len: rr3_min_pass_len_of(wifi_sect)?,
     })
 }
 
@@ -221,14 +224,27 @@ fn rr3_bt_flag(v: &toml::Value) -> Result<Option<bool>, String> {
         .transpose()
 }
 
-/// 配网口令下限（缺键回落 8 = legacy；显式 0 按 1 拒放）。
-fn rr3_min_pass_len_of(sect: &toml::Value) -> u64 {
-    sect.get("min_pass_len")
+/// 配网口令下限（缺键回落 8 = legacy；显式 0 按 1 拒放；越 64 拒 boot）。
+fn rr3_min_pass_len_of(sect: &toml::Value) -> Result<u64, String> {
+    let v = sect
+        .get("min_pass_len")
         .and_then(toml::Value::as_integer)
         .filter(|n| *n >= 0)
         .map(|n| n as u64)
         .unwrap_or(8)
-        .max(1)
+        .max(1);
+    rr3_pass_len_cap(v)?;
+    Ok(v)
+}
+
+/// 口令下限上界门：WPA 口令最长 64，更大下限会让配网永远拒收（键名进文案）。
+fn rr3_pass_len_cap(v: u64) -> Result<(), String> {
+    if v > RR3_MAX_PASS_LEN {
+        return Err(format!(
+            "config [rr3-connect.wifi] min_pass_len 须在 1..={RR3_MAX_PASS_LEN}，收到 {v}（WPA 口令最长 64，更大下限会让配网永远拒收）"
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -268,6 +284,19 @@ up = false
             rr3_conn_cfg_parse(&text).unwrap().0.min_pass_len,
             1,
             "显式 0 按 1 拒放（无下限不是合法配置）"
+        );
+        // 批794：上界 = WPA 口令最长 64；更大下限没有任何合法口令能满足
+        let text = format!("{base}min_pass_len = 64\n");
+        assert_eq!(
+            rr3_conn_cfg_parse(&text).unwrap().0.min_pass_len,
+            64,
+            "上界本身合法"
+        );
+        let text = format!("{base}min_pass_len = 65\n");
+        let e = rr3_conn_cfg_parse(&text).unwrap_err();
+        assert!(
+            e.contains("min_pass_len") && e.contains("64"),
+            "越上界点名: {e}"
         );
     }
 
