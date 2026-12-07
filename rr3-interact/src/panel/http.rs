@@ -15,7 +15,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -80,18 +80,45 @@ pub fn rr3_http_read_req(
     Ok(Rr3HttpRequest { method, path, body })
 }
 
-/// 读侧连接包装：设读超时后克隆句柄进 `BufReader`（写侧仍用原连接）。
+/// 读侧连接包装：请求总时限 + 单次读耐心（批806）。`read_timeout` 的文档语义是
+/// "请求读耐心"，旧实现只把它设成每次 `read` 的套接字超时——慢速客户端按字节
+/// 滴灌时每个字节都落在耐心窗内，单请求可被拖过任意长，8 个槽位被长期占住即
+/// 面板失联。本包装器在每次 `read` 前按剩余总预算重设超时：预算耗尽即
+/// `TimedOut`，单次读仍不超过 `patience`（与旧行为同界）。
+struct Rr3DeadlineConn {
+    conn: TcpStream,
+    deadline: Instant,
+    patience: Duration,
+}
+
+impl Read for Rr3DeadlineConn {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let now = Instant::now();
+        if now >= self.deadline {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "请求总时限耗尽（半包/慢客户端）",
+            ));
+        }
+        self.conn
+            .set_read_timeout(Some((self.deadline - now).min(self.patience)))?;
+        self.conn.read(buf)
+    }
+}
+
+/// 读侧连接包装：克隆句柄进总时限读面 + `BufReader`（写侧仍用原连接）。
 fn rr3_req_reader(
     stream: &TcpStream,
     read_timeout: Duration,
-) -> Result<BufReader<TcpStream>, String> {
-    stream
-        .set_read_timeout(Some(read_timeout))
-        .map_err(|e| format!("设读超时失败: {e}"))?;
-    let cloned = stream
+) -> Result<BufReader<Rr3DeadlineConn>, String> {
+    let conn = stream
         .try_clone()
         .map_err(|e| format!("try_clone 失败: {e}"))?;
-    Ok(BufReader::new(cloned))
+    Ok(BufReader::new(Rr3DeadlineConn {
+        conn,
+        deadline: Instant::now() + read_timeout,
+        patience: read_timeout,
+    }))
 }
 
 /// 请求行 → 头区 → body 三段读取：请求行与头区共用同一总额预算（请求行不设界
@@ -332,6 +359,26 @@ mod tests {
         };
         let e = rr3_http_read_req(&server, &limits).unwrap_err();
         assert!(e.contains("body 超界"), "超界须在分配前拒: {e}");
+    }
+
+    /// 请求总时限（批806）：逐读耐心永远满足的"滴灌"客户端不得把单请求拖过总
+    /// 预算——deadline 置为构造时刻，首发读即 TimedOut（确定性锚，不睡表）。
+    #[test]
+    fn req_deadline_expired() {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let _peer = TcpStream::connect(addr).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        let mut c = Rr3DeadlineConn {
+            conn: server,
+            deadline: Instant::now(),
+            patience: Duration::from_millis(50),
+        };
+        let e = c.read(&mut [0u8; 8]).unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::TimedOut);
+        assert!(e.to_string().contains("总时限"), "{e}");
     }
 
     /// 三段解析各自的坏形判据：缺路径、非法 Content-Length、头区超界
