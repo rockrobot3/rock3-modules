@@ -181,6 +181,11 @@ fn ops_set_max_dlg() {
     );
     let e = rr3_ops_write(&mut cfg.doc, "dialog", "max_utterance_ms", &json!(0)).unwrap_err();
     assert_eq!(e, "槽 dialog.max_utterance_ms 须 >0，收到 0");
+    let e = rr3_ops_write(&mut cfg.doc, "dialog", "max_utterance_ms", &json!(60_001)).unwrap_err();
+    assert_eq!(
+        e, "槽 dialog.max_utterance_ms 须 ≤60000，收到 60001（超上界的话轮永不封顶）",
+        "写臂与 boot 同判据"
+    );
     let (old, new) =
         rr3_ops_write(&mut cfg.doc, "dialog", "max_utterance_ms", &json!(9000)).unwrap();
     assert_eq!(old, json!(8000));

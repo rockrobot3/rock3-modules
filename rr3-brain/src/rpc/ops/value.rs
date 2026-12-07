@@ -4,6 +4,8 @@
 
 use serde_json::{json, Value};
 
+use crate::boot::RR3_DIALOG_MAX_UTTERANCE_MS;
+
 use super::{
     rr3_ops_groups_text, rr3_ops_slots_text, rr3_py_float_str, rr3_py_type_name,
     RR3_OPS_STRING_SLOTS, RR3_OPS_WRITE_GROUPS,
@@ -99,6 +101,7 @@ fn rr3_ops_uint(group: &str, slot: &str, value: &Value, f: f64) -> Result<Value,
     }
     let i = f as i64;
     rr3_pos_int(group, slot, i)?;
+    rr3_uint_cap(group, slot, i)?;
     Ok(json!(i))
 }
 
@@ -108,6 +111,17 @@ fn rr3_pos_int(group: &str, slot: &str, i: i64) -> Result<(), String> {
         return Ok(());
     }
     Err(format!("槽 {group}.{slot} 须 >0，收到 {i}"))
+}
+
+/// 整数槽上界（批789）：写臂与 boot 同一判据（整数槽白名单只有
+/// `max_utterance_ms`，超 1min 等于话轮永不封顶）。
+fn rr3_uint_cap(group: &str, slot: &str, i: i64) -> Result<(), String> {
+    if i > RR3_DIALOG_MAX_UTTERANCE_MS {
+        return Err(format!(
+            "槽 {group}.{slot} 须 ≤{RR3_DIALOG_MAX_UTTERANCE_MS}，收到 {i}（超上界的话轮永不封顶）"
+        ));
+    }
+    Ok(())
 }
 
 /// 整值判据：JSON 整数，或整值浮点（`.0` 尾）。

@@ -90,6 +90,10 @@ const RR3_CFG_TIMEOUT_MAX_S: f64 = 3600.0;
 /// dialog 话轮封顶缺省（`[rr3-brain.dialog].max_utterance_ms` 缺键回落；
 /// 对位 composite.py `dialog_cfg.get("max_utterance_ms", 8000)`）
 pub(crate) const RR3_DIALOG_MAX_UTTERANCE_DEFAULT_MS: i64 = 8000;
+/// dialog 话轮封顶上界（ms，批789）：封顶是"一句话最多说多久"的活性判据——
+/// 超过一分钟的封顶在生产等于永不过期（状态机等不到收尾，话轮挂死），与
+/// 同一判据注释里"永不过期是误配"的另一半对齐；boot 与 ops/set 写臂共用。
+pub(crate) const RR3_DIALOG_MAX_UTTERANCE_MS: i64 = 60_000;
 
 mod model;
 mod wake;
@@ -230,7 +234,18 @@ fn rr3_dialog_ms_of(doc: &Value) -> Result<i64, String> {
             "config [rr3-brain.dialog] max_utterance_ms 须 >0，收到 {n}"
         ));
     }
+    rr3_dialog_cap(n)?;
     Ok(n)
+}
+
+/// 话轮封顶上界：超 1min 等于永不过期（话轮挂死），按配置错拒 boot。
+fn rr3_dialog_cap(n: i64) -> Result<(), String> {
+    if n > RR3_DIALOG_MAX_UTTERANCE_MS {
+        return Err(format!(
+            "config [rr3-brain.dialog] max_utterance_ms 须 ≤{RR3_DIALOG_MAX_UTTERANCE_MS}，收到 {n}（超上界的话轮永不封顶）"
+        ));
+    }
+    Ok(())
 }
 
 /// config 路径投影（ADR-0023 模型行落盘用）：与 [`rr3mod::bootstrap`] 实读同一

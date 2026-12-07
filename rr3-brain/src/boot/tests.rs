@@ -82,12 +82,29 @@ fn cfg_rej_out_timeouts() {
     );
 }
 
-/// dialog 话轮封顶：<=0 必须拒（否则状态机起轮即过期，与 ops/set 写臂判据一致）
+/// dialog 话轮封顶：<=0 与 >1min 都必须拒（起轮即过期 / 永不封顶，与 ops/set
+/// 写臂判据一致）；上界本身合法。
 #[test]
 fn cfg_rej_max_ms() {
-    let text = "[rr3-brain.cloud]\nbase_url = \"u\"\nasr_model = \"a\"\nllm_model = \"m\"\ntts_model = \"t\"\ntimeout_s = 20\n[rr3-brain.dialog]\nmax_utterance_ms = 0\n";
-    let e = rr3_brain_cfg_parse(text).unwrap_err();
+    let text = |ms: &str| {
+        format!(
+            "[rr3-brain.cloud]\nbase_url = \"u\"\nasr_model = \"a\"\nllm_model = \"m\"\ntts_model = \"t\"\ntimeout_s = 20\n[rr3-brain.dialog]\nmax_utterance_ms = {ms}\n"
+        )
+    };
+    let e = rr3_brain_cfg_parse(&text("0")).unwrap_err();
     assert!(e.contains("max_utterance_ms") && e.contains(">0"), "{e}");
+    let e = rr3_brain_cfg_parse(&text("60001")).unwrap_err();
+    assert!(
+        e.contains("max_utterance_ms") && e.contains("60000"),
+        "超上界点名: {e}"
+    );
+    assert_eq!(
+        rr3_brain_cfg_parse(&text("60000"))
+            .unwrap()
+            .max_utterance_ms,
+        60_000,
+        "上界本身合法"
+    );
 }
 
 /// 缺段/缺键点名（fail-closed；cloud 四键＋dialog 段必填，bus 段可选）
