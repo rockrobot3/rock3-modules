@@ -74,6 +74,11 @@ pub(crate) fn rr3_power_ready(
 /// 采样周期下限（ms）：0/极小值若折 1ms，会变成 I2C/轨压读数自旋，把 CPU 与
 /// 总线占满；100ms 是"读数够新"与"不自旋"的折中（生产最低档 rail=1000ms）。
 const RR3_MIN_PERIOD_MS: u64 = 100;
+/// 采样周期上界（ms）：低电保护与轨压判定都靠采样新鲜度，超过一小时的"周期
+/// 采样"与停更不可区分；且三处 `now + Duration::from_millis(period)`（battery/
+/// charger/rail 拍）在超大配置下会溢出 `Instant`，panic 落在 on_tick 里会把
+/// 整模块判死重启。越界按配置错拒 boot，不钳位——静默改意图比拒绝更难查。
+const RR3_MAX_PERIOD_MS: u64 = 3_600_000;
 
 /// TOML 文本 → Rr3PowerCfg。手工下钻不引 serde derive：字段个位数，
 /// 点名缺字段的文案比派生宏的默认报错可读（rr3-act 同款）。
@@ -222,11 +227,23 @@ fn rr3_u64(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u64, String
         .ok_or_else(|| format!("config [rr3-power.{sect_name}] 缺 {key}（非负整数）"))
 }
 
-/// 周期键钳制留痕（0.0.5 批I P-2；抬下限防读数自旋）：低于下限折
-/// [`RR3_MIN_PERIOD_MS`] 并打一行（哪个键、原值、钳后值）。
+/// 周期键双界（批785 补上界）：低于下限折 [`RR3_MIN_PERIOD_MS`] 并打一行
+/// （哪个键、原值、钳后值）；越 [`RR3_MAX_PERIOD_MS`] 直接拒 boot（保护面
+/// 停更 + `Instant` 溢出都是配置错，钳位会掩盖写错的意图）。
 fn rr3_period(sect: &toml::Value, key: &str, sect_name: &str) -> Result<u64, String> {
     let raw = rr3_u64(sect, key, sect_name)?;
+    rr3_period_cap(key, sect_name, raw)?;
     Ok(rr3_period_floor(key, sect_name, raw))
+}
+
+/// 周期上界门：键名与所在段进文案，越界即拒（不钳）。
+fn rr3_period_cap(key: &str, sect_name: &str, raw: u64) -> Result<(), String> {
+    if raw > RR3_MAX_PERIOD_MS {
+        return Err(format!(
+            "config [rr3-power.{sect_name}] {key} 须在 {RR3_MIN_PERIOD_MS}..={RR3_MAX_PERIOD_MS}ms，收到 {raw}（超上界会让保护面停更并溢出 Instant）"
+        ));
+    }
+    Ok(())
 }
 
 /// 周期下限钳制留痕（低于下限折 [`RR3_MIN_PERIOD_MS`] 并点名原值/钳后值）。

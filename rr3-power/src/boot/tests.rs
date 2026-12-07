@@ -130,3 +130,33 @@ max_age_ms = 0
     assert_eq!(cfg.charger.state_period_ms, 100, "0 周期钳到 100ms");
     assert_eq!(cfg.rail.sample_period_ms, 100, "rail 0 周期同钳 100ms");
 }
+
+/// 采样周期上界（批785）：三键越 1h 均拒 boot——保护面停更与 `now + period`
+/// 溢出 `Instant` 都是配置错；上界本身合法，up=false 不豁免（解析路径无分支）。
+#[test]
+fn cfg_period_ceiling() {
+    let text = |b: u64, c: u64, r: u64| {
+        format!(
+            "[rr3-power.battery]\nsample_period_ms = {b}\nlow_voltage_mv = 3300\ncutoff_voltage_mv = 3150\n[rr3-power.charger]\nstate_period_ms = {c}\n[rr3-power.rail]\nup = false\ndomain = \"rail5v\"\nsample_period_ms = {r}\nmild_mv = 4600\nsevere_mv = 4400\nmax_age_ms = 0\n"
+        )
+    };
+    let cfg = rr3_power_cfg_parse(&text(3_600_000, 2_000, 1_000)).unwrap();
+    assert_eq!(cfg.battery.sample_period_ms, 3_600_000, "上界本身合法");
+    for (b, c, r, sect, key) in [
+        (
+            3_600_001u64,
+            2_000u64,
+            1_000u64,
+            "battery",
+            "sample_period_ms",
+        ),
+        (5_000, 3_600_001, 1_000, "charger", "state_period_ms"),
+        (5_000, 2_000, 3_600_001, "rail", "sample_period_ms"),
+    ] {
+        let e = rr3_power_cfg_parse(&text(b, c, r)).unwrap_err();
+        assert!(
+            e.contains(sect) && e.contains(key) && e.contains("3600000"),
+            "越上界须点名段/键/上界: {e}"
+        );
+    }
+}
