@@ -173,9 +173,17 @@ fn rr3_model_act(row: &Value) -> Result<Rr3ModelRow, String> {
     })
 }
 
-/// 行 mode 词表（api/local；缺省 api，词表外点名带行名）。
+/// 行 mode 词表（api/local；缺键缺省 api，键在须字符串，词表外点名带行名）。
+/// 批804：显式错型不得静默回落缺省——`mode = 1` 若按 api 跑，local 行会被
+/// 静默改走云端（费用与隐私都是策略面失效）。
 fn rr3_row_mode(name: &str, row: &Value) -> Result<Rr3LlmMode, String> {
-    match row.get("mode").and_then(Value::as_str).unwrap_or("api") {
+    let Some(v) = row.get("mode") else {
+        return Ok(Rr3LlmMode::Api);
+    };
+    let s = v
+        .as_str()
+        .ok_or_else(|| format!("模型行 {name} mode 须字符串（api/local），收到 {v}"))?;
+    match s {
         "api" => Ok(Rr3LlmMode::Api),
         "local" => Ok(Rr3LlmMode::Local),
         other => Err(format!(
@@ -184,12 +192,14 @@ fn rr3_row_mode(name: &str, row: &Value) -> Result<Rr3LlmMode, String> {
     }
 }
 
-/// 行 api_format 门（本批仅 openai；缺省 openai）。
+/// 行 api_format 门（本批仅 openai；缺键缺省 openai，键在须字符串）。
 fn rr3_row_fmt(name: &str, row: &Value) -> Result<(), String> {
-    let fmt = row
-        .get("api_format")
-        .and_then(Value::as_str)
-        .unwrap_or("openai");
+    let Some(v) = row.get("api_format") else {
+        return Ok(());
+    };
+    let fmt = v
+        .as_str()
+        .ok_or_else(|| format!("模型行 {name} api_format 须字符串（本批仅 openai），收到 {v}"))?;
     if fmt != "openai" {
         return Err(format!(
             "模型行 {name} api_format 暂不支持: {fmt}（本批仅 openai）"

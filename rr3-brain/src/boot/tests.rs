@@ -178,6 +178,20 @@ fn model_rej_violations() {
         );
     let e = rr3_brain_cfg_parse(&missing).unwrap_err();
     assert_eq!(e, "模型行 甲 缺 base_url/model_id", "缺连接键文案逐字");
+    // 批804：键在但非字符串不得静默回落缺省（错型 mode 可能把 local 跑成云）
+    let bad_mode_ty = format!(
+            "{cloud}[[rr3-brain.model]]\nname = \"甲\"\nmode = 1\nbase_url = \"u1\"\nmodel_id = \"m1\"\nactive = true\n"
+        );
+    let e = rr3_brain_cfg_parse(&bad_mode_ty).unwrap_err();
+    assert!(e.contains("模型行 甲 mode 须字符串"), "mode 错型点名: {e}");
+    let bad_fmt_ty = format!(
+            "{cloud}[[rr3-brain.model]]\nname = \"甲\"\napi_format = 1\nbase_url = \"u1\"\nmodel_id = \"m1\"\nactive = true\n"
+        );
+    let e = rr3_brain_cfg_parse(&bad_fmt_ty).unwrap_err();
+    assert!(
+        e.contains("模型行 甲 api_format 须字符串"),
+        "api_format 错型点名: {e}"
+    );
 }
 
 /// fallback 路径缺 cloud.llm_model 点名（只在无行表时必填）
