@@ -5,6 +5,19 @@ use std::path::Path;
 
 use super::*;
 
+/// 拒连/accept 失败留痕闸（批799）：首见与每 64 次各一行，其余静默——
+/// 洪水下日志不随对端速率增长，累计数仍可从 counters 读到。
+#[test]
+fn rej_log_due_shape() {
+    use super::super::serve::rr3_panel_rej_due;
+    assert!(rr3_panel_rej_due(1), "首见必留");
+    assert!(!rr3_panel_rej_due(2), "第 2 次不重复");
+    assert!(!rr3_panel_rej_due(63));
+    assert!(rr3_panel_rej_due(64), "每 64 次再报");
+    assert!(!rr3_panel_rej_due(65));
+    assert!(rr3_panel_rej_due(128));
+}
+
 #[test]
 fn ctl_query_errors() {
     let dir = std::env::temp_dir().join(format!("panel-ctl-{}", std::process::id()));

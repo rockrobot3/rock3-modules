@@ -66,6 +66,11 @@ impl Default for Rr3PanelLimits {
 /// 连接线程 spawn 失败的运维计数键（批M M-β I-4）：失败点账后续连，
 /// `rr3.ctl.counters` 读面键 `rr3-interact/panel_spawn_fail`。
 const RR3_PANEL_SPAWN_FAIL_KEY: &str = "panel_spawn_fail";
+/// accept 失败计数键（批799）：EMFILE/ENFILE 等瞬态错误由环境决定，计数器
+/// 让"失败过多少次"随心跳可读，而日志按闸门抽样（不随对端洪水写穿）。
+const RR3_PANEL_ACCEPT_FAIL_KEY: &str = "panel_accept_fail";
+/// 并发上限拒连计数键（批799）：拒连速率由对端决定，逐条留痕会被洪水打满。
+const RR3_PANEL_REJECT_KEY: &str = "panel_conn_reject";
 
 /// 并发槽位 RAII 守卫（批M M-β I-4）：acquire 即 +1、Drop 即 -1——连接线程
 /// 正常返回与 panic 展开都归还槽位；spawn 失败时闭包（连同守卫）被丢弃，

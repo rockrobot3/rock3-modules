@@ -136,17 +136,35 @@ pub(super) fn rr3_accept_loop(
     // accept 失败退避（与 rrd 守护 accept 同款策略，200ms）：单次失败不许带走
     // 服务面——面板是运维的最后一扇门，EMFILE/ENFILE 等瞬态错误后必须还能接客。
     const RR3_ACCEPT_BACKOFF: Duration = Duration::from_millis(200);
+    let mut fails: u64 = 0;
+    let mut rejects: u64 = 0;
     loop {
         let (stream, _) = match listener.accept() {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("面板 accept 失败（继续服务）: {e}");
+                fails += 1;
+                shared.bus.counter_bump(RR3_PANEL_ACCEPT_FAIL_KEY, 1);
+                if rr3_panel_rej_due(fails) {
+                    eprintln!(
+                        "面板 accept 失败（继续服务，累计 {fails} 次，此后每 {RR3_PANEL_REJ_LOG_EVERY} 次再报）: {e}"
+                    );
+                }
                 std::thread::sleep(RR3_ACCEPT_BACKOFF);
                 continue;
             }
         };
-        rr3_conn_admit(stream, &shared, &live, &mut make_builder);
+        rr3_conn_admit(stream, &shared, &live, &mut make_builder, &mut rejects);
     }
+}
+
+/// 拒连/accept 失败留痕闸（批799）：面板是最后一扇运维门，但拒连速率由
+/// 对端决定——洪水下"一次一行"会写穿 per-unit 日志。首见与每 64 次各留
+/// 一行并带累计数；计数器与日志同源，不引第二份状态。
+const RR3_PANEL_REJ_LOG_EVERY: u64 = 64;
+
+/// 是否到了该留痕的次数（1 与每 64 次；供两路复用与单测钉形状）。
+pub(super) fn rr3_panel_rej_due(n: u64) -> bool {
+    n == 1 || n.is_multiple_of(RR3_PANEL_REJ_LOG_EVERY)
 }
 
 /// 单连接准入（自 [`rr3_accept_loop`] 抽出）：写耐心 → 并发上限 → 槽位守卫 → 起线程。
@@ -156,6 +174,7 @@ fn rr3_conn_admit(
     shared: &Arc<Rr3PanelShared>,
     live: &Arc<AtomicUsize>,
     make_builder: &mut impl FnMut() -> std::thread::Builder,
+    rejects: &mut u64,
 ) {
     // 连接 IO 耐心（读侧已在 rr3_http_read_req 设，写侧在此按同一预算补）：
     // 对端只连不读时 write_all 会一直堵在“发送缓冲已满”，8 个槽位被钉死＝
@@ -163,18 +182,23 @@ fn rr3_conn_admit(
     if let Err(e) = rr3_http_patience(&stream, shared.limits.read_timeout) {
         eprintln!("面板连接写耐心未设上（连接仍按既有语义处理）: {e}");
     }
-    if live.load(Ordering::Relaxed) >= shared.limits.max_conns {
-        // 拒连必须留痕（信息面）：面板"打得开但一直 503"时，只有这行能指出
-        // 是对端洪水还是自家槽位泄漏——对端地址是最小充分证据。
-        let peer = stream
-            .peer_addr()
-            .map(|a| a.to_string())
-            .unwrap_or_else(|_| "?".to_string());
-        eprintln!(
-            "面板并发已达上限 {}（在服 {}），拒连对端 {peer}",
-            shared.limits.max_conns,
-            live.load(Ordering::Relaxed)
-        );
+    let serving = live.load(Ordering::Relaxed);
+    if serving >= shared.limits.max_conns {
+        // 拒连必须留痕（信息面）：面板"打得开但一直 503"时，这行能指出
+        // 是对端洪水还是自家槽位泄漏——对端地址是最小充分证据。逐条打会被
+        // 洪水写穿日志，故首见＋每 64 次各一行（计数器同步累计）。
+        *rejects += 1;
+        shared.bus.counter_bump(RR3_PANEL_REJECT_KEY, 1);
+        if rr3_panel_rej_due(*rejects) {
+            let peer = stream
+                .peer_addr()
+                .map(|a| a.to_string())
+                .unwrap_or_else(|_| "?".to_string());
+            eprintln!(
+                "面板并发已达上限 {}（在服 {serving}），拒连对端 {peer}（累计 {} 次，此后每 {RR3_PANEL_REJ_LOG_EVERY} 次再报）",
+                shared.limits.max_conns, *rejects
+            );
+        }
         let body = br#"{"error":"conn limit"}"#;
         let _ = rr3_http_respond(
             &mut stream,
