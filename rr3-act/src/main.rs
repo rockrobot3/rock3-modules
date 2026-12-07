@@ -38,7 +38,7 @@ fn main() {
 fn rr3_act_run() -> Result<(), String> {
     boot::rr3_act_banner();
 
-    let (bus, mut cfg) = bootstrap(Rr3ModConfig {
+    let (bus, mut cfg, cfg_path) = bootstrap(Rr3ModConfig {
         config_env: Some(RR3_ACT_CONFIG_ENV),
         parse_config: boot::rr3_act_config_parse,
     })?;
@@ -49,7 +49,7 @@ fn rr3_act_run() -> Result<(), String> {
     cfg.servo.angle_max_deg = axis.hi_deg;
     let intent_open = boot::rr3_intent_open(&cfg.intent.open_topics);
     eprintln!(
-        "config 就绪: servo [{}, {}]（行程=轴档案）/{}/ms state>={}ms blink={}ms led_effects={} intent_open={intent_open} reflex {}Hz",
+        "config 就绪（{cfg_path}）: servo [{}, {}]（行程=轴档案）/{}/ms state>={}ms blink={}ms led_effects={} intent_open={intent_open} reflex {}Hz",
         cfg.servo.angle_min_deg, cfg.servo.angle_max_deg, cfg.servo.move_timeout_ms,
         cfg.servo.state_min_interval_ms, cfg.led.blink_period_ms, led::rr3_led_effects_join(&cfg.led.effects),
         cfg.reflex.loop_hz

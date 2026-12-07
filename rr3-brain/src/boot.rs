@@ -248,22 +248,6 @@ fn rr3_dialog_cap(n: i64) -> Result<(), String> {
     Ok(())
 }
 
-/// config 路径投影（ADR-0023 模型行落盘用）：与 [`rr3mod::bootstrap`] 实读同一
-/// 解析单点 [`rr3mod::rr3_config_path`]——解析器本身是纯函数不碰路径，装配段把
-/// 此处结果注入 [`Rr3BrainCfg::config_path`]，面板写面才能落回同一份文件。
-pub(crate) fn rr3_brain_cfg_path(config_env: Option<&'static str>) -> Result<PathBuf, String> {
-    let manifest_path = std::env::var(rr3mod::RR3_MANIFEST_ENV).map_err(|_| {
-        format!(
-            "缺环境变量 {}（rrd spawn 注入；bootstrap 同源）",
-            rr3mod::RR3_MANIFEST_ENV
-        )
-    })?;
-    Ok(PathBuf::from(rr3mod::rr3_config_path(
-        config_env,
-        &manifest_path,
-    )))
-}
-
 #[cfg(test)]
 mod fixtures;
 #[cfg(test)]

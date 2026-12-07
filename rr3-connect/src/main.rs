@@ -40,12 +40,12 @@ fn rr3_connect_run() -> Result<(), String> {
 
     // 总线接入 + config 读取解析（收敛序列前四段在 rr3mod bootstrap，文案逐字；
     // 路径段 RR3_CONNECT_CONFIG_ENV 覆盖 + manifest 同目录缺省归 load_config_text）
-    let (bus, cfg) = bootstrap(Rr3ModConfig {
+    let (bus, cfg, cfg_path) = bootstrap(Rr3ModConfig {
         config_env: Some(RR3_CONNECT_CONFIG_ENV),
         parse_config: boot::rr3_conn_cfg_parse,
     })?;
     eprintln!(
-        "config 就绪: link report={}ms nmcli timeout={}ms",
+        "config 就绪（{cfg_path}）: link report={}ms nmcli timeout={}ms",
         cfg.0.link_report_period_ms, cfg.0.timeout_ms
     );
 

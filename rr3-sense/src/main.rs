@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! rr3-sense 入口（0.0.8 W-A 批3 拆分，ADR-0017 五层表装配层，≤80 行）。
-//! 装配只做启动编排：SURFACE 自述 → manifest 路径 → [`rr3mod::bootstrap`]（收敛
-//! 序列前四段）→ config 就绪行 → 音频源探活（[`boot`]）→ Dispatcher 构造 →
+//! 装配只做启动编排：SURFACE 自述 → [`rr3mod::bootstrap`]（收敛序列前四段）→
+//! config 就绪行 → 音频源探活（[`boot`]）→ Dispatcher 构造 →
 //! [`rr3mod::serve`] 主循环。机制在 [`dispatch`]（采集拍编排＋反射环＋三臂点名
 //! 分发），门控与判向窗两个纯机制切片各自成件（[`tts_gate`]/[`doa_ring`]），
 //! 协议面在 [`rpc`]（载荷组装＋dump/ops 快照体），原子件在 `atoms/` 原位不动
@@ -23,7 +23,7 @@ mod vad;
 
 use std::time::Duration;
 
-use rr3mod::{bootstrap, rr3_config_path, serve, Rr3ModConfig};
+use rr3mod::{bootstrap, serve, Rr3ModConfig};
 
 /// config 覆盖入口（缺省取 manifest 同目录的 config.toml；契约环境变量名不变）
 const RR3_SENSE_CONFIG_ENV: &str = "RR3_SENSE_CONFIG";
@@ -42,20 +42,12 @@ fn main() {
 fn rr3_sense_run() -> Result<(), String> {
     boot::rr3_sense_surface();
 
-    let manifest_path = std::env::var(rr3mod::RR3_MANIFEST_ENV).map_err(|_| {
-        format!(
-            "缺环境变量 {}（rrd spawn 注入；直跑请指向 module.toml）",
-            rr3mod::RR3_MANIFEST_ENV
-        )
-    })?;
-
-    let (bus, cfg) = bootstrap(Rr3ModConfig {
+    let (bus, cfg, cfg_path) = bootstrap(Rr3ModConfig {
         config_env: Some(RR3_SENSE_CONFIG_ENV),
         parse_config: boot::rr3_sense_cfg_parse,
     })?;
     eprintln!(
-        "config 就绪: 来源={} doa_bin_threshold_deg={} doa_window_ms={} doa_window_rms_min={} doa_mic_baseline_mm={}",
-        rr3_config_path(Some(RR3_SENSE_CONFIG_ENV), &manifest_path),
+        "config 就绪（{cfg_path}）: doa_bin_threshold_deg={} doa_window_ms={} doa_window_rms_min={} doa_mic_baseline_mm={}",
         cfg.doa.bin_threshold_deg, cfg.doa.window_ms, cfg.doa.window_rms_min, cfg.doa.mic_baseline_mm
     );
 

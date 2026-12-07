@@ -270,10 +270,11 @@ pub(crate) fn rr3_power_banner() {
     }
 }
 
-/// config/rail 两行回显（cutoff「声明未生效」文案逐字红线）。
-pub(crate) fn rr3_power_echo(cfg: &Rr3PowerCfg) {
+/// config/rail 两行回显（cutoff「声明未生效」文案逐字红线；批802 点名实际读的
+/// config 文件——env 覆盖与 manifest 同目录两个来源在启动行即可区分）。
+pub(crate) fn rr3_power_echo(cfg: &Rr3PowerCfg, cfg_path: &str) {
     eprintln!(
-        "config 就绪: battery sample={}ms low={}mV charger state={}ms | cutoff={}mV（声明未生效：本版不关断，归 M6）",
+        "config 就绪（{cfg_path}）: battery sample={}ms low={}mV charger state={}ms | cutoff={}mV（声明未生效：本版不关断，归 M6）",
         cfg.battery.sample_period_ms,
         cfg.battery.low_voltage_mv,
         cfg.charger.state_period_ms,

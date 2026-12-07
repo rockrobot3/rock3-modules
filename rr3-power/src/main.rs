@@ -36,11 +36,11 @@ fn rr3_power_run() -> Result<(), String> {
     boot::rr3_power_banner();
 
     // 总线接入 + config 读取解析（收敛序列前四段在 rr3mod bootstrap，文案逐字）
-    let (bus, cfg) = bootstrap(Rr3ModConfig {
+    let (bus, cfg, cfg_path) = bootstrap(Rr3ModConfig {
         config_env: Some(RR3_POWER_CONFIG_ENV),
         parse_config: boot::rr3_power_cfg_parse,
     })?;
-    boot::rr3_power_echo(&cfg);
+    boot::rr3_power_echo(&cfg, &cfg_path);
 
     // HAL 电源面/轨压面探活 + 机制层注册面构造（接入层编排，Unsupported 即致命）
     let mut dispatcher = boot::rr3_power_ready(cfg)?;
