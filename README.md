@@ -52,6 +52,11 @@ brain 的意图规则面）。**没有自报计数的模块也要写这一节**�
 
 机器把关：② 步校验六份 `module.toml` 并钉住模块集合，④ 步编译六模块 crate
 （modules/ 下独立工程全量，连同 tools/、base/ota 同口径）。
+
+**共享库叶 `rr3-sdk`**（ADR-0032 P7）：`modules/rr3-sdk/` 是对外 SDK 门面，只重导出
+`rr3mod` 与 `rr-hal-api` 两面，依赖面按“只指能力面”钉死。它不是可部署模块——没有
+`module.toml` 与 `src/main.rs`，因此不进发布策略/镜像装配集合；发布面判据以
+“带 `src/main.rs` 的 crate”为单元口径。
 **这些入口今天做到哪一步**（只有自述、还是已接总线）属实况，唯一落点
 [`docs/status.md`](../docs/docs-rock/status.md)；测试条数只登记在
 [`docs/process/conventions.md`](../docs/docs-rock/process/conventions.md) §2，本文件都不抄。

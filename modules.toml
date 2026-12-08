@@ -1,7 +1,6 @@
 # modules 管理仓清单（ADR-0032 裁定 1 / ADR-0034 裁定 4）
-# 本文件只声明六个模块叶的落点与远端；revision 由伞仓 rock3.lock 持有。
+# 本文件声明六个模块叶与一个共享库叶（rr3-sdk）的落点与远端；revision 由伞仓 rock3.lock 持有。
 # 叶子一律克隆到固定路径 modules/<名>/，Rust path 依赖（../../base/...）不改。
-# rr3-sdk 在 Phase 7 增列，本阶段仍随管理仓提交。
 schema = 1
 
 [repo]
@@ -43,3 +42,10 @@ name = "rr3-sense"
 path = "rr3-sense"
 url = "git@atomgit.com:rockrobot/rr3-sense.git"
 depends = ["contracts", "base"]
+
+# 共享库叶（ADR-0032 P7）：对外 SDK 门面，只重导出能力面，不是可部署模块。
+[leaf.sdk]
+name = "rr3-sdk"
+path = "rr3-sdk"
+url = "git@atomgit.com:rockrobot/rr3-sdk.git"
+depends = ["base"]
