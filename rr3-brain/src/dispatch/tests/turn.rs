@@ -28,6 +28,28 @@ fn played_injected() {
     );
 }
 
+/// 意图前置（批838）：intent 广播早于 tts 点名——动作在播报期间执行，不等播完
+#[test]
+fn intent_before_play() {
+    let (mut dp, _g) = mock_dispatcher(cfg());
+    let bus = FakeTurnBus::reply(json!({"played_ms": 120}));
+    dp.dialog.rr3_feed_vad("onset", 0);
+    dp.dialog
+        .rr3_feed_pcm(&rr3_base64_encode(&pcm_bytes(320)), 32)
+        .unwrap();
+    dp.rr3_finish_turn(&bus).unwrap();
+    let intent_at = bus
+        .order_of(&format!("publish:{RR3_TOPIC_INTENT}"))
+        .expect("intent 必发");
+    let call_at = bus
+        .order_of(&format!("call:{RR3_TOPIC_TTS}"))
+        .expect("tts 必点名");
+    assert!(
+        intent_at < call_at,
+        "意图广播须先于播放点名（intent={intent_at}, tts={call_at}）"
+    );
+}
+
 /// 播放点名失败：只进应答账，听见账不动——"完成一轮"与"用户听见"自此可分
 /// （不许一个词盖两件事）；意图照发（动作不丢）
 #[test]

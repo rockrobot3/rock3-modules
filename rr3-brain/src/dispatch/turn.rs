@@ -88,7 +88,10 @@ impl Rr3BrainDispatcher {
     }
 
     /// 判停后的一整轮（自 Python composite.py `rr3_finish_turn` 逐语义迁入）：
-    /// ASR → LLM → TTS → 下发 PCM 流 → interact 播放 → intent 发布。
+    /// ASR → LLM → TTS → 意图广播 → 下发 PCM 流 → interact 播放。
+    ///
+    /// 意图广播先于播放（批838）：动作不必等整段播完才执行；播放仍是同步点名
+    /// （回执 played_ms 归 hear 账），下一轮在回执后开始。
     ///
     /// 业务失败（云端错误 / 空文本 / 被调方超时）折日志弃轮返 Ok；传输失败
     /// （总线写不出去）Err 上抛由 serve 收口致命。trace_seq/pcm_seq 流水位在
@@ -123,12 +126,15 @@ impl Rr3BrainDispatcher {
         let ready_ms = asr_started.elapsed().as_millis();
         let tts_ms = Self::rr3_pcm_ms(&mut reply_pcm);
 
-        let played = self.rr3_turn_play(bus, trace, &reply_text, &reply_pcm)?;
-
         // 意图→动作映射在 brain（策略层唯一归属，0.0.3 Q1 裁定）：结构化 actions
         // 随 intent/result 广播，执行器按 exposes 归属门各自认领（brain 不单播不
-        // 等待）；只喂 user_text，机器人自己的 reply_text 不参与匹配
+        // 等待）；只喂 user_text，机器人自己的 reply_text 不参与匹配。
+        // 时序（批838）：应答定型（TTS 完成）即广播，**先于整段播放**——动作在
+        // 播报期间执行，不等"说完才点头"；tts_ms 此刻已定，载荷形状不变。
         let actions_n = self.rr3_turn_broadcast(bus, trace, &user_text, &reply_text, tts_ms)?;
+
+        let played = self.rr3_turn_play(bus, trace, &reply_text, &reply_pcm)?;
+
         self.rr3_round_record(bus, trace, &user_text, &reply_text);
         eprintln!(
             "对话轮完成: trace={trace} user='{}' reply='{}' asr_ms={asr_cost_ms} llm_ms={llm_cost_ms} tts_cost_ms={tts_cost_ms} ready_ms={ready_ms} tts_pcm_ms={tts_ms}{played} actions={actions_n}",

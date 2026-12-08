@@ -77,6 +77,9 @@ struct FakeTurnBus {
     bumps: std::cell::RefCell<Vec<(String, u64)>>,
     published: std::cell::RefCell<Vec<(String, Value)>>,
     calls: std::cell::RefCell<Vec<(String, Value, Duration)>>,
+    /// 跨动作序（批838）：publish 与 call 共记一条时间线，用来钉"谁先谁后"
+    /// （两本分开的账只能证明发生过，不能证明次序）。
+    seq: std::cell::RefCell<Vec<String>>,
     reply: Value,
     call_error: Option<String>,
 }
@@ -87,6 +90,7 @@ impl FakeTurnBus {
             bumps: Default::default(),
             published: Default::default(),
             calls: Default::default(),
+            seq: Default::default(),
             reply,
             call_error: None,
         }
@@ -97,6 +101,7 @@ impl FakeTurnBus {
             bumps: Default::default(),
             published: Default::default(),
             calls: Default::default(),
+            seq: Default::default(),
             reply: Value::Null,
             call_error: Some(error.to_string()),
         }
@@ -119,6 +124,11 @@ impl FakeTurnBus {
             .map(|(_, b)| b.clone())
             .collect()
     }
+
+    /// 跨动作序位置（`publish:<topic>` / `call:<topic>`）；未发生回 None。
+    fn order_of(&self, tag: &str) -> Option<usize> {
+        self.seq.borrow().iter().position(|e| e == tag)
+    }
 }
 
 impl Rr3TurnBus for FakeTurnBus {
@@ -127,11 +137,13 @@ impl Rr3TurnBus for FakeTurnBus {
     }
 
     fn publish(&self, topic: &str, body: Value) -> Result<(), String> {
+        self.seq.borrow_mut().push(format!("publish:{topic}"));
         self.published.borrow_mut().push((topic.to_string(), body));
         Ok(())
     }
 
     fn call(&self, topic: &str, args: &Value, timeout: Duration) -> Result<Value, String> {
+        self.seq.borrow_mut().push(format!("call:{topic}"));
         self.calls
             .borrow_mut()
             .push((topic.to_string(), args.clone(), timeout));
