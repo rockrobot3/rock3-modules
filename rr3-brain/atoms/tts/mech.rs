@@ -65,6 +65,22 @@ pub fn rr3_sine_pcm_ms(text: &str, sample_rate: u32, ms_per_char: u64) -> Vec<u8
     pcm
 }
 
+/// 句末终止符集合：中文全角为主，兼容半角与换行、省略号。判定用
+/// `contains`（逐字符 `match` 会把圈复杂度顶到两位数，门禁不容）。
+const RR3_SENT_END: &str = "。！？；!?;\n…";
+
+/// 断句（批841）：按句末终止符切出**保留标点**的片段（`split_inclusive` 天然
+/// 语义，标点留在句尾），逐片去首尾空白并丢弃空片。无终止符的整段 = 一片；
+/// 纯空白输入回空表（调用方按"无话可说"弃轮）。不做长短片合并：播放面对
+/// 完整流的起播水位恒放行（`buffered >= min(prebuffer, total)`），碎片不会
+/// 被拒播，合并只增复杂度不增收益。
+pub fn rr3_split_sentences(text: &str) -> Vec<&str> {
+    text.split_inclusive(|c: char| RR3_SENT_END.contains(c))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,5 +141,28 @@ mod tests {
             rr3_tts_voice("FunAudioLLM/CosyVoice2-0.5B"),
             "FunAudioLLM/CosyVoice2-0.5B:bella"
         );
+    }
+
+    // ---------- 断句（批841，逐句流水线机制） ----------
+
+    /// 断句：保留标点、丢空片、无终止符整段一片、纯空白回空表
+    #[test]
+    fn split_sentences_keeps_punct() {
+        assert_eq!(
+            rr3_split_sentences("你好。今天天气不错？"),
+            vec!["你好。", "今天天气不错？"]
+        );
+        assert_eq!(
+            rr3_split_sentences("第一行\n第二行"),
+            vec!["第一行", "第二行"],
+            "换行是断句面不是说话面（首尾空白即去）"
+        );
+        assert_eq!(rr3_split_sentences("没有终止符"), vec!["没有终止符"]);
+        assert_eq!(
+            rr3_split_sentences("好的。"),
+            vec!["好的。"],
+            "短片不并也不丢"
+        );
+        assert!(rr3_split_sentences("   ").is_empty(), "纯空白无片（弃轮）");
     }
 }

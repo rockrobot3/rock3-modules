@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! 整轮编排的总线窄化、应答体与云端客户端重建。
+//! 整轮编排：话轮边界触发的 ASR → 唤醒门控 → LLM → 播报（播报流水线见
+//! [`super::say`]）与轮末账。
 
 use super::*;
 
@@ -88,17 +89,19 @@ impl Rr3BrainDispatcher {
     }
 
     /// 判停后的一整轮（自 Python composite.py `rr3_finish_turn` 逐语义迁入）：
-    /// ASR → LLM → TTS → 意图广播 → 下发 PCM 流 → interact 播放。
+    /// ASR → LLM → 逐片（合成 → 意图广播 → 下发 → 播放）。
     ///
-    /// 意图广播先于播放（批838）：动作不必等整段播完才执行；播放仍是同步点名
-    /// （回执 played_ms 归 hear 账），下一轮在回执后开始。
+    /// 逐句流水线（批841）：应答按句切开后逐片合成、逐片点名播放，首片合成完
+    /// 即刻起播——首音延迟从"整段合成"降到"首句合成"；片间仍有合成耗时（真无缝
+    /// 需播放面边收边播的工作线程，批842 跟进），但长应答的首音不再等整段。
+    /// 意图广播保持"首片起播前"（批838 语义）：动作在播报期间执行。
     ///
     /// 业务失败（云端错误 / 空文本 / 被调方超时）折日志弃轮返 Ok；传输失败
     /// （总线写不出去）Err 上抛由 serve 收口致命。trace_seq/pcm_seq 流水位在
     /// Dispatcher 上跨轮延续——pcm_seq 模块级单调不随轮次复位。
     /// 计账拆两本（B-16①，不许一个词盖两件事）：`rounds_replied` = LLM 应答发布
-    /// 完毕（rr3_record 成功后 bump）；`rounds_audible` = interact 回执 played_ms>0
-    /// （点名失败/播出 0ms 不计）。
+    /// 完毕（rr3_record 成功后 bump）；`rounds_audible` = 本轮至少一片播出
+    /// played_ms>0（一轮一次，不随片数放大）。
     pub(super) fn rr3_finish_turn<B: Rr3TurnBus>(&mut self, bus: &B) -> Result<(), String> {
         let Some((pcm, trace)) = self.rr3_turn_utt() else {
             return Ok(());
@@ -113,33 +116,26 @@ impl Rr3BrainDispatcher {
         let Some(reply) = self.rr3_turn_reply(bus, trace, &user_text, asr_cost_ms) else {
             return Ok(());
         };
-        let reply_text = reply.text;
-        let llm_cost_ms = reply.llm_ms;
-        let is_wake_ack = reply.ack;
-
-        let Some((mut reply_pcm, tts_cost_ms)) =
-            self.rr3_turn_tts(bus, trace, &reply_text, is_wake_ack)
+        let units = self.rr3_turn_units(&reply);
+        let Some(said) =
+            self.rr3_turn_say(bus, trace, &user_text, &reply.text, units, asr_started)?
         else {
             return Ok(());
         };
-        // ready_ms 与拆分前同刻：ASR 起点到 TTS 完成（含唤醒判决与 LLM）。
-        let ready_ms = asr_started.elapsed().as_millis();
-        let tts_ms = Self::rr3_pcm_ms(&mut reply_pcm);
 
-        // 意图→动作映射在 brain（策略层唯一归属，0.0.3 Q1 裁定）：结构化 actions
-        // 随 intent/result 广播，执行器按 exposes 归属门各自认领（brain 不单播不
-        // 等待）；只喂 user_text，机器人自己的 reply_text 不参与匹配。
-        // 时序（批838）：应答定型（TTS 完成）即广播，**先于整段播放**——动作在
-        // 播报期间执行，不等"说完才点头"；tts_ms 此刻已定，载荷形状不变。
-        let actions_n = self.rr3_turn_broadcast(bus, trace, &user_text, &reply_text, tts_ms)?;
-
-        let played = self.rr3_turn_play(bus, trace, &reply_text, &reply_pcm)?;
-
-        self.rr3_round_record(bus, trace, &user_text, &reply_text);
+        self.rr3_round_record(bus, trace, &user_text, &reply.text);
         eprintln!(
-            "对话轮完成: trace={trace} user='{}' reply='{}' asr_ms={asr_cost_ms} llm_ms={llm_cost_ms} tts_cost_ms={tts_cost_ms} ready_ms={ready_ms} tts_pcm_ms={tts_ms}{played} actions={actions_n}",
+            "对话轮完成: trace={trace} user='{}' reply='{}' asr_ms={asr_cost_ms} llm_ms={} tts_cost_ms={} ready_ms={} tts_pcm_ms={} tts_units={} tts_first_ms={} played_ms={} actions={}",
             rr3_log_text(&user_text),
-            rr3_log_text(&reply_text)
+            rr3_log_text(&reply.text),
+            reply.llm_ms,
+            said.tts_cost_ms,
+            said.ready_ms,
+            said.total_ms,
+            said.units,
+            said.first_ms,
+            said.played_ms,
+            said.actions_n
         );
         // 跟进窗基准 = 本轮完成（播放回执后）时刻：基准若停在轮内 ASR 完成点，
         // LLM/TTS/整段播放会吃掉用户的 30s 窗——2026-10-31 实机两轮紧邻追问
@@ -162,7 +158,7 @@ impl Rr3BrainDispatcher {
 
     /// 轮末意图广播：结构化 actions 随 intent/result 广播，执行器按 exposes
     /// 归属门各自认领（brain 不单播不等待）；只喂 user_text。回 actions 条数。
-    fn rr3_turn_broadcast<B: Rr3TurnBus>(
+    pub(super) fn rr3_turn_broadcast<B: Rr3TurnBus>(
         &self,
         bus: &B,
         trace: u64,
@@ -194,15 +190,6 @@ impl Rr3BrainDispatcher {
             "tts_ms": tts_ms,
             "actions": actions,
         })
-    }
-
-    /// 应答 PCM 折算毫秒：奇数长度截尾（Python `reply_pcm[:-1]` 同形状）后按 16k 计。
-    fn rr3_pcm_ms(pcm: &mut Vec<u8>) -> u64 {
-        if pcm.len() % 2 == 1 {
-            pcm.pop();
-        }
-        let samples = pcm.len() as u64 / 2;
-        samples / 16_000 * 1000 + samples % 16_000 * 1000 / 16_000
     }
 
     /// 取本轮 utterance 并定格轮次号：空缓冲 = 无轮可开（不占 trace 号）。
@@ -355,75 +342,5 @@ impl Rr3BrainDispatcher {
             llm_ms: llm_cost_ms,
             ack: is_wake_ack,
         })
-    }
-
-    /// TTS 段：唤醒固定应答命中预合成 PCM 则复用；合成失败折日志弃轮（None）。
-    fn rr3_turn_tts<B: Rr3TurnBus>(
-        &mut self,
-        bus: &B,
-        trace: u64,
-        reply_text: &str,
-        is_wake_ack: bool,
-    ) -> Option<(Vec<u8>, u128)> {
-        let tts_started = Instant::now();
-        let cached_ack = if is_wake_ack {
-            self.wake_ack_pcm.clone()
-        } else {
-            None
-        };
-        let reply_pcm = if let Some(pcm) = cached_ack {
-            pcm
-        } else {
-            self.clients
-                .tts
-                .rr3_synthesize(reply_text, RR3_TTS_SAMPLE_RATE)
-                .map_err(|e| {
-                    bus.counter_bump("tts_fail", 1);
-                    eprintln!(
-                        "轮次 {trace}: TTS 失败，弃轮（tts_cost_ms={}，{e}）",
-                        tts_started.elapsed().as_millis()
-                    );
-                    e
-                })
-                .ok()?
-        };
-        let tts_cost_ms = tts_started.elapsed().as_millis();
-        if is_wake_ack && self.wake_ack_pcm.is_none() && !reply_pcm.is_empty() {
-            self.wake_ack_pcm = Some(reply_pcm.clone());
-        }
-        Some((reply_pcm, tts_cost_ms))
-    }
-
-    /// 语音下行：先按 MCP-1 的形状分帧发布 tts_pcm（stream），再走事务面点名
-    /// interact 的 tts/text——点名是"该不该播"的**唯一判据**，流只是载荷通路
-    /// （§20 第 1 条 (a)）。返回播放回显后缀（`played_ms=...` 或空）。
-    fn rr3_turn_play<B: Rr3TurnBus>(
-        &mut self,
-        bus: &B,
-        trace: u64,
-        reply_text: &str,
-        reply_pcm: &[u8],
-    ) -> Result<String, String> {
-        // 点名的 args 带 pcm_bytes，供播放面校验缓冲完整性（半流/空缓冲不静默，MC-1）。
-        self.pcm_seq = rr3_publish_tts_pcm(bus, reply_pcm, self.pcm_seq)?;
-        let mut played = String::new();
-        match bus.call(
-            RR3_TOPIC_TTS,
-            &json!({ "text": reply_text, "pcm_bytes": reply_pcm.len() }),
-            Duration::from_secs_f64(self.cfg.call_timeout_s),
-        ) {
-            Ok(reply) => {
-                // audible 记账（B-16①）：播出且 >0ms 才算"用户听得见"——点名失败
-                // 与 played_ms=0 都不进这本账。Number 判型 = Python isinstance
-                // (int, float) 且非 bool 同形状（Null/串不进账）。
-                let played_ms = reply.get("played_ms").cloned().unwrap_or(Value::Null);
-                played = format!(" played_ms={}", rr3_py_str(&played_ms));
-                if played_ms.as_f64().is_some_and(|ms| ms > 0.0) {
-                    bus.counter_bump("rounds_audible", 1);
-                }
-            }
-            Err(e) => eprintln!("轮次 {trace}: interact 播放点名失败（{e}）"),
-        }
-        Ok(played)
     }
 }

@@ -50,6 +50,107 @@ fn intent_before_play() {
     );
 }
 
+/// 逐句流水线（批841）：两句应答 → 两次点名播放，intent 仍只发一次且早于首次
+/// 播放；tts_ms 取首片已下发时长；两本账按轮各记一次；发布字节与点名字节一致
+/// （分片不重不漏）。首轮用唤醒固定应答铺场（单片），第二轮窗内追问取两句应答。
+#[test]
+fn per_sentence_pipeline() {
+    let (mut dp, _g) = mock_dispatcher(cfg_wake(15_000));
+    let bus = FakeTurnBus::reply(json!({"played_ms": 300}));
+    let feed = |dp: &mut Rr3BrainDispatcher| {
+        dp.dialog.rr3_feed_vad("onset", 0);
+        dp.dialog
+            .rr3_feed_pcm(&rr3_base64_encode(&pcm_bytes(320)), 32)
+            .unwrap();
+    };
+
+    std::env::set_var("RR3_BRAIN_MOCK_ASR_TEXT", "你好洛克");
+    feed(&mut dp);
+    dp.rr3_finish_turn(&bus).unwrap();
+    std::env::set_var(
+        "RR3_BRAIN_MOCK_ASR_TEXT",
+        "第一句内容足够长。第二句内容也足够长？",
+    );
+    feed(&mut dp);
+    dp.rr3_finish_turn(&bus).unwrap();
+    std::env::remove_var("RR3_BRAIN_MOCK_ASR_TEXT");
+
+    let calls = bus.calls.borrow();
+    assert_eq!(calls.len(), 3, "唤醒一轮一片 + 追问一轮两片");
+    let intent = dp_last_intent(&bus);
+    let first_bytes = calls[1].1["pcm_bytes"].as_u64().unwrap();
+    assert_eq!(
+        intent["tts_ms"].as_u64().unwrap(),
+        first_bytes / 32,
+        "tts_ms = 首片已下发时长（16k 单声道 32 B/ms）"
+    );
+    let intent_at = bus
+        .order_nth(&format!("publish:{RR3_TOPIC_INTENT}"), 2)
+        .expect("第二轮 intent 必发");
+    let first_call = bus
+        .order_nth(&format!("call:{RR3_TOPIC_TTS}"), 2)
+        .expect("第二轮 tts 必点名");
+    assert!(intent_at < first_call, "意图先于该轮首次播放");
+    assert_eq!(bus.bumps_of("rounds_replied"), 2, "两轮各入一本应答账");
+    assert_eq!(bus.bumps_of("rounds_audible"), 2, "听见账按轮一次");
+
+    let spoken: String = calls[1..]
+        .iter()
+        .map(|c| c.1["text"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        spoken,
+        intent["reply_text"].as_str().unwrap(),
+        "分片文本串起来 = 应答全文（不重不漏）"
+    );
+    let published: usize = bus
+        .published_of(RR3_TOPIC_TTS_PCM)
+        .iter()
+        .map(|b| {
+            rr3_base64_decode(b["pcm_b64"].as_str().unwrap())
+                .unwrap()
+                .len()
+        })
+        .sum();
+    let called: usize = calls
+        .iter()
+        .map(|c| c.1["pcm_bytes"].as_u64().unwrap() as usize)
+        .sum();
+    assert_eq!(published, called, "发布字节 = 点名申报字节总和");
+}
+
+/// 唤醒固定应答不切句（批841）：整段一片点名播放，启动预合成 PCM 直接复用——
+/// 切碎即失去"零合成延迟"的唯一优势。
+#[test]
+fn ack_not_split() {
+    let cfg = rr3_brain_cfg_parse(
+        "[rr3-brain.cloud]\nbase_url = \"u\"\nasr_model = \"a\"\nllm_model = \"m\"\ntts_model = \"t\"\ntimeout_s = 20\n[rr3-brain.dialog]\n[rr3-brain.wake]\nenable = true\nphrases = [\"你好洛克\"]\nack = \"好的，我在这里。请问需要什么帮助？\"\nfollowup_ms = 15000\n",
+    )
+    .unwrap();
+    let (mut dp, _g) = mock_dispatcher(cfg);
+    let bus = FakeTurnBus::reply(json!({"played_ms": 900}));
+    std::env::set_var("RR3_BRAIN_MOCK_ASR_TEXT", "你好洛克");
+    dp.dialog.rr3_feed_vad("onset", 0);
+    dp.dialog
+        .rr3_feed_pcm(&rr3_base64_encode(&pcm_bytes(320)), 32)
+        .unwrap();
+    dp.rr3_finish_turn(&bus).unwrap();
+    std::env::remove_var("RR3_BRAIN_MOCK_ASR_TEXT");
+
+    let calls = bus.calls.borrow();
+    assert_eq!(calls.len(), 1, "固定应答整段一次点名");
+    assert_eq!(
+        calls[0].1["pcm_bytes"].as_u64().unwrap(),
+        17 * 80 * 32,
+        "预合成整段 PCM 直用（17 字符 × 80ms × 32 B/ms）"
+    );
+    assert_eq!(
+        dp_published_intent(&bus)["tts_ms"].as_u64().unwrap(),
+        17 * 80,
+        "tts_ms = 整段（单片轮）"
+    );
+}
+
 /// 播放点名失败：只进应答账，听见账不动——"完成一轮"与"用户听见"自此可分
 /// （不许一个词盖两件事）；意图照发（动作不丢）
 #[test]

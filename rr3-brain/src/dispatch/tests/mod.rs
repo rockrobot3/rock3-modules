@@ -129,6 +129,18 @@ impl FakeTurnBus {
     fn order_of(&self, tag: &str) -> Option<usize> {
         self.seq.borrow().iter().position(|e| e == tag)
     }
+
+    /// 第 n 次（1 起）出现的位置：多轮用例要按轮定位先后（首轮的位置对第二轮
+    /// 无意义）。
+    fn order_nth(&self, tag: &str, n: usize) -> Option<usize> {
+        self.seq
+            .borrow()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| *e == tag)
+            .nth(n - 1)
+            .map(|(i, _)| i)
+    }
 }
 
 impl Rr3TurnBus for FakeTurnBus {
