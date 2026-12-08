@@ -20,18 +20,18 @@ path = "src/main.rs"
 # rr-hal-api/rr-bus-api 直依＝单元契约面清单必依（基-35，check.sh ⑨-w 逐单元点名）。
 # 模块公共骨架（0.0.8 W-A 批0，ADR-0016 增补评审取证笔1）：bootstrap 收敛序列 +
 # serve 主循环 + Dispatcher——brain 是第六消费方（六消费方同批改纪律）。
-rr-hal-api = { path = "../../base/runtime/rr-hal-api" }
-rr-bus-api = { path = "../../base/runtime/rr-bus-api" }
-rr3mod = { path = "../../base/runtime/rr3mod" }
+rr-hal-api = { path = "../../base/runtime/sdk/rr-hal-api" }
+rr-bus-api = { path = "../../base/runtime/protocols/rr-bus-api" }
+rr3mod = { path = "../../base/runtime/sdk/rr3mod" }
 # 线格式原语（迁移件四）：pcm_b64 的编解码走 rr-ipc 线格式层唯一实现（仓内
 # base64 既有惯例——sense 上行/interact 收流同款，不引第三方 base64 crate）
-rr-ipc = { path = "../../base/runtime/rr-ipc" }
+rr-ipc = { path = "../../base/runtime/protocols/rr-ipc" }
 # 语音机制核（W1-3）：WAV 头等音频容器纯逻辑，三形态共用；no_std、零平台依赖。
-rr-audio-mech = { path = "../../base/runtime/rr-audio-mech" }
+rr-audio-mech = { path = "../../base/runtime/mechanisms/rr-audio-mech" }
 # 云协议机制核（W2-1）：ASR/LLM/TTS 请求体与应答解析纯函数，Pi/MCU 共用。
-rr-cloud-proto = { path = "../../base/runtime/rr-cloud-proto" }
+rr-cloud-proto = { path = "../../base/runtime/mechanisms/rr-cloud-proto" }
 # 意图规则机制核（W6-1）：user_text → 结构化动作，与 S3 dialog 共用同一份词表。
-rr-intent-mech = { path = "../../base/runtime/rr-intent-mech" }
+rr-intent-mech = { path = "../../base/runtime/mechanisms/rr-intent-mech" }
 serde_json = "1"
 toml = "0.8"
 # 云端 HTTP/TLS 客户端（批N32 裁定 5：同步 API＋rustls 系——零异步栈，本仓全同步面，

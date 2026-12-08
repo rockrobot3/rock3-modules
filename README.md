@@ -5,7 +5,7 @@
 
     modules/rr3-<域>/
     ├── module.toml       ← manifest：身份/能力/事件/资源/健康
-    │                        字段字典：base/runtime/rr-registry/src/module.schema.toml
+    │                        字段字典：base/runtime/services/rr-registry/src/module.schema.toml
     ├── config.toml       ← 运行参数（改参数不碰源码，环境变量 RR3_ 前缀）
     ├── Cargo.toml        ← 独立 crate（接总线时 path 依赖 rr-ipc / rr-bus）
     ├── src/main.rs       ← 入口骨架（声明六段）
@@ -22,7 +22,7 @@
 **`entry` 字段：在仓相对，装机绝对**。六份 `module.toml` 的 `entry` 写的是**相对**值
 （如 `entry = "rr3-sense"`）——它们是**契约工件**，不是注册输入：供 ② 步的
 `every_module_manifest_passes_contract` 校验 manifest 形状并钉住模块集合，同时是 `rr3-mkmod`
-落盘的产物形态。真正的注册输入是设备上那份：rrd 的注册握手（`base/runtime/rrd/src/conn.rs`）
+落盘的产物形态。真正的注册输入是设备上那份：rrd 的注册握手（`base/runtime/services/rrd/src/conn.rs`）
 要求 `manifest.entry` 必须是绝对路径——注册帧带来的 manifest 从线上（wire）来，没有"所在目录"可依据，
 相对 `entry` 会被 `AIRY_EINVAL` 拒掉；线级用例
 `rrd/tests/register_publish.rs::bad_manifests_name_the_field_and_keep_rrd_alive`
