@@ -13,3 +13,12 @@
 .env.*
 *.pem
 *.key
+
+# 叶子仓挂载点：独立仓，revision 由伞仓 rock3.lock 钉住，管理仓不追踪其内容。
+rr3-act/
+rr3-brain/
+rr3-connect/
+rr3-interact/
+rr3-power/
+rr3-sense/
+rr3-sdk/
