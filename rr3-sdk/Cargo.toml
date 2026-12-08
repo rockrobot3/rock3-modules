@@ -1,0 +1,22 @@
+[package]
+name = "rr3-sdk"
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "rr3 对外 SDK 门面：只重导出能力面与模块骨架，不引入实现 crate"
+
+# 独立工程：modules/ 不在 base/runtime workspace 内（与六模块同口径）
+[workspace]
+
+[lib]
+name = "rr3_sdk"
+path = "src/lib.rs"
+
+[dependencies]
+# 依赖面 = 能力面（ADR-0032 P7 退出判据）：
+#   rr3mod     模块公共骨架（bootstrap/serve/Dispatcher）
+#   rr-hal-api 能力面契约（trait/值类型/错型）
+# 恰好这两件，缺一不可、多一件即越界；实现 crate（rr-hal/rr-bus/rrd）不得出现。
+rr3mod = { path = "../../base/runtime/sdk/rr3mod" }
+rr-hal-api = { path = "../../base/runtime/sdk/rr-hal-api" }
