@@ -28,7 +28,12 @@ mod tts;
 
 use std::time::Duration;
 
+// 契约面直依声明（check.sh ⑨-w 判据 1：单元必须直依能力面契约 crate，契约符号的
+// Cargo 依赖面可证）。brain 无 HAL 设备面代码（播放面归 interact），此处只为把
+// "直依"落进代码面——`as _` 让依赖对编译器可见而不引入名字，消掉 cargo 的
+// unused-dependency 告警（该告警会把"设计要求的声明"读成"该删的依赖"）。
 use rr3mod::{bootstrap, serve, Rr3ModConfig};
+use rr_hal_api as _;
 
 /// config 覆盖入口（缺省取 manifest 同目录的 config.toml；契约环境变量名不变）
 const RR3_BRAIN_CONFIG_ENV: &str = "RR3_BRAIN_CONFIG";
