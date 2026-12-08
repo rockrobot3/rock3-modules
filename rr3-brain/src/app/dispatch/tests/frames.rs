@@ -70,13 +70,13 @@ fn frames_seq_calls() {
     assert_eq!(seq, 8);
 }
 
-/// 跨语言一致性（MC-1③）：`contracts/golden/tts-pcm-frames.json` 是 Python 腿
+/// 跨语言一致性（MC-1③）：`contracts/wire/golden/tts-pcm-frames.json` 是 Python 腿
 /// （本模块退役前的分帧真值）与 rr3-interact 收流腿共读的同一份基准——分帧
 /// 输出与共享基准逐字段一致，帧列 b64 拼接还原基准 PCM
 #[test]
 fn frames_match_vector() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../contracts/golden/tts-pcm-frames.json");
+        .join("../../contracts/wire/golden/tts-pcm-frames.json");
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let raw = hex_to_bytes(golden["pcm_hex"].as_str().unwrap());
     let (frames, seq) = rr3_tts_pcm_frames(&raw, 0);

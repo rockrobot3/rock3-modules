@@ -45,7 +45,7 @@ fn rr3_action_json(action: Rr3IntentAction) -> Value {
 mod tests {
     use super::*;
 
-    /// 载荷 schema（contracts/events/brain-intent-result.schema.json）钉的两键形状
+    /// 载荷 schema（contracts/messaging/events/brain-intent-result.schema.json）钉的两键形状
     #[test]
     fn action_contract() {
         let all: Vec<Value> = rr3_extract_actions("开灯，然后向左");

@@ -7,7 +7,7 @@
 
 ```
 modules/rr3-sense/
-├── module.toml          ← manifest；发布面只能引用 contracts/topics.toml 已登记主题
+├── module.toml          ← manifest；发布面只能引用 contracts/messaging/topics.toml 已登记主题
 ├── composite.toml       ← 组合件装配清单（⊗ 链：capture ⊗ vad ⊗ env ⊗ imu）
 ├── config.toml          ← 运行参数（VAD 阈值等），改参数不碰源码
 ├── Cargo.toml           ← 独立 workspace；path 依赖 rr-ipc / rr-bus / rr-hal
@@ -56,7 +56,7 @@ cargo test --manifest-path modules/rr3-sense/Cargo.toml
 开发调试最省事的方式是让 rrd 以 `--manifest` boot spawn 本模块，两个环境变量都由它注入。
 capture/dump 点名的应答形状、pcm/vad 事件体的字节级事实源在源码
 （`atoms/vad/mech.rs` 的 `rr3_vad_event_body` 与 schema
-[`contracts/events/sense-audio-vad_start.schema.json`](../../contracts/events/sense-audio-vad_start.schema.json)）。
+[`contracts/messaging/events/sense-audio-vad_start.schema.json`](../../contracts/messaging/events/sense-audio-vad_start.schema.json)）。
 
 **实况不在本文件登记**：ALSA 后端能否真机上板、env/imu 两路是否已接 HAL，唯一落点
 [`docs/status.md`](../../docs/status.md)；

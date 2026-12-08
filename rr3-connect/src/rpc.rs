@@ -106,7 +106,7 @@ pub(crate) fn rr3_wifi_forget(
 /// 关联"，不表"可出网"——出网性由 `net.online` 通道（base 层恒在位格，本模块
 /// 供数不占有）与运行期探测另证，本流不混载第二个事实的真值（一个事实一个
 /// 真值点）。AP 态（mode=ap）恒 up=false：本机热点无上游关联。
-/// 载荷形状契约 = contracts/events/connect-net-link.schema.json（随 D5 补齐）。
+/// 载荷形状契约 = contracts/messaging/events/connect-net-link.schema.json（随 D5 补齐）。
 /// ssid 序列化面：契约值类型 `Rr3SsidText` 出定长缓冲取 &str（serde_json 不
 /// 进契约类型，F1 定形）。（自 wifi 原子件上移）
 pub fn rr3_link_body(seq: u64, st: &Rr3LinkState, mode: &str) -> Value {

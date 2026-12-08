@@ -25,7 +25,7 @@ use crate::battery::{
 use crate::charger::RR3_CHARGER_STATE_TOPIC;
 use crate::domain::config::Rr3PowerCfg;
 
-/// 电源域电平观测主题（contracts/topics.toml 在册，批N2 件二落的）
+/// 电源域电平观测主题（contracts/messaging/topics.toml 在册，批N2 件二落的）
 const RR3_RAIL_STATE_TOPIC: &str = "rr3-power/rail/state";
 
 /// 本模块 exposes 的 ops 槽快照读口（批N4 件九二，module.toml [rpc].exposes 同源）：
@@ -256,7 +256,7 @@ fn rr3_battery_body(seq: u64, st: Rr3BatteryState) -> Value {
     })
 }
 
-/// battery/low 事件体：形状钉在 contracts/events/power-battery-low.schema.json
+/// battery/low 事件体：形状钉在 contracts/messaging/events/power-battery-low.schema.json
 /// （seq/percent/voltage_mv 三必填，additionalProperties=false——不加多余字段）。
 fn rr3_battery_low_body(seq: u64, st: Rr3BatteryState) -> Value {
     json!({
@@ -267,7 +267,7 @@ fn rr3_battery_low_body(seq: u64, st: Rr3BatteryState) -> Value {
 }
 
 /// battery/ok 事件体（批N5 件二笔3）：形状钉在
-/// contracts/events/power-battery-ok.schema.json——与 low 同形状（三必填、
+/// contracts/messaging/events/power-battery-ok.schema.json——与 low 同形状（三必填、
 /// additionalProperties=false），载荷取恢复首拍的读数透传。
 fn rr3_battery_ok_body(seq: u64, st: Rr3BatteryState) -> Value {
     json!({

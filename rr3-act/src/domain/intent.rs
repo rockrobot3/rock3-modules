@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! intent/result 订阅执行面：brain 产出结构化 `actions`（元素 `{topic, args}`，
-//! contracts/events/brain-intent-result.schema.json），本模块广播认领——两道归属门后
+//! contracts/messaging/events/brain-intent-result.schema.json），本模块广播认领——两道归属门后
 //! 才执行：
 //!
 //! ① 归属门：topic ∈ 本模块 exposes（发布侧 `rr3_reg_pub_check` 四道门在订阅执行面的

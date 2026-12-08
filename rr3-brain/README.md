@@ -38,7 +38,7 @@ modules/rr3-brain/
 | subscribe | `rr3-sense/audio/vad_start` | 语音起点事件（onset 起轮 / offset 判停） |
 | rpc | `rr3-brain/llm/completion` | 事务面补全请求 |
 
-主题均已在 [`contracts/topics.toml`](../../contracts/topics.toml) 登记；新增主题要先改契约。
+主题均已在 [`contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml) 登记；新增主题要先改契约。
 C14（ADR-0019 修订 2 ②，2026-10-10 评审裁定）：原申报的 `rr3-interact/asr/text` 走
 **retired**（号位保留、义务解除）、`rr3-connect/net/link` 订阅撤申报（不补实现），
 订阅面对齐实然面（B-1）。

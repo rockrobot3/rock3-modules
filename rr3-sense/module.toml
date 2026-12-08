@@ -13,7 +13,7 @@ capabilities = ["audio.capture", "audio.vad", "sensor.env", "sensor.imu"]
 required = ["bus.publish"]
 optional = []
 
-# 只登记 contracts/topics.toml 已注册的 M0 主题；新增主题 = 改契约 = 走 review。
+# 只登记 contracts/messaging/topics.toml 已注册的 M0 主题；新增主题 = 改契约 = 走 review。
 # 采集/IMU 是 stream（实时控制面摘要），VAD 边沿与环境量是 event。
 [events]
 publishes = [

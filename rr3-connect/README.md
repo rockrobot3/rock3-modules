@@ -35,7 +35,7 @@ modules/rr3-connect/
 
 `subscribes` 为空是**设计**：本模块没有可订阅的命令流（广播帧只排空）。
 `net.online` 是基础层恒在位格，运行期读数由本模块经 `net/link` 发布，
-反应归策略层（[`slots.toml`](../../contracts/slots.toml) 同条注）。
+反应归策略层（[`slots.toml`](../../contracts/capability/slots.toml) 同条注）。
 
 配网面（0.0.4 批D）：AP 配网状态机归本模块（`Rr3Provision`，凭据内存
 `Option<(ssid, pass)>`，无凭据 = `mode:"ap"`、有凭据 = `mode:"station"`），
@@ -50,11 +50,11 @@ NetworkManager 真扫描属板上件 cfg 门后置——如实声明，不 claim
 （0.0.5 批I N-1：env 注入口退役），缺省关）。**主题不登记**（0.0.4 方案
 D5：btctl 的日志回放/远程命令语义已被
 rrd 日志环 + `rr3.ctl.logs` 与 rr3-ctl 承接，蓝牙链路暂无可发布事件）——
-启用事件面前须先改 [`topics.toml`](../../contracts/topics.toml)（守
+启用事件面前须先改 [`topics.toml`](../../contracts/messaging/topics.toml)（守
 "不预先占位"）；真后端属板上件（cfg 门，实装依赖硬件，后置板上
 批次），本骨架不 claim 真射频链路——`net.bt` 格因此记 `placeholder`
 （0.0.5 批M MC-9 裁定 (a)：承诺 ≤ 事实；触发条件 = 配网备选通道立项 /
-BlueZ 真后端批，⑧-a 门只读 [`slots.toml`](../../contracts/slots.toml)
+BlueZ 真后端批，⑧-a 门只读 [`slots.toml`](../../contracts/capability/slots.toml)
 的 status 数据位）。
 
 ## 心跳自报计数

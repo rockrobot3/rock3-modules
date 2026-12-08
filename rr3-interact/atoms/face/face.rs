@@ -21,8 +21,8 @@ pub const SURFACE: &[&str] = &["face: rpc rr3-interact/face/expression (request)
 /// 本模块 exposes 的表情主题（module.toml [rpc].exposes 同源；原子层不重述 rpc 契约）
 pub const RR3_FACE_TOPIC: &str = "rr3-interact/face/expression";
 
-/// 合法表情白名单（contracts/events/interact-face-expression.schema.json 的 enum
-/// 与 contracts/topics.toml 的 note 同源；批F3 增 listen/turn——判据 9 点名的
+/// 合法表情白名单（contracts/messaging/events/interact-face-expression.schema.json 的 enum
+/// 与 contracts/messaging/topics.toml 的 note 同源；批F3 增 listen/turn——判据 9 点名的
 /// 听取/转向两态；2026-10-15 板上批增 char 单字符档 36 态——charA..charZ +
 /// char0..char9，面板真链路单字 8x8 显示；2026-10-25 追加 9 态——4 情绪态
 /// sleepy/surprised/angry/sad + 5 情绪/彩蛋态 confused/focus/love/dizzy/scared；
@@ -150,13 +150,13 @@ mod tests {
         );
     }
 
-    /// 本常量是契约真值点（contracts/face-expressions.toml）的 Rust 投影——
+    /// 本常量是契约真值点（contracts/capability/face-expressions.toml）的 Rust 投影——
     /// 全案 0.0.5 增补轮六 §4.5：白名单唯一来源落 contracts/，代码常量是对账
     /// 副本。本测试把真值点文本逐名比对钉死：扩态须契约文件与本常量同批，
     /// 单改一侧即红（板侧副本由 rr3-codegen 生成，门 f 拟 ⑨-d 重跑 diff 为空）。
     #[test]
     fn exprs_truth_point() {
-        let contract = include_str!("../../../../contracts/face-expressions.toml");
+        let contract = include_str!("../../../../contracts/capability/face-expressions.toml");
         // 提取 TOML 数组（跨行）内的字符串项——契约文件形状由门 f 与真值点
         // 自身钉死，此处只做最小文本提取，不引 toml 解析依赖。
         let arr_of = |key: &str| -> Vec<String> {
@@ -176,7 +176,7 @@ mod tests {
         let board_subset = arr_of("board_subset");
         assert_eq!(
             all, RR3_FACE_EXPRESSIONS,
-            "契约真值点与宿主投影漂移：扩态走契约级评审，contracts/face-expressions.toml 与本常量同批"
+            "契约真值点与宿主投影漂移：扩态走契约级评审，contracts/capability/face-expressions.toml 与本常量同批"
         );
         // 板侧可渲染子集：前 7 位与基态同序（下标对齐板侧预设表），追加项按
         // "check 挡板"补齐 emotions——两侧同序、全集内、不重复。

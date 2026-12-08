@@ -61,4 +61,4 @@ brain 的意图规则面）。**没有自报计数的模块也要写这一节**�
     cargo run -q --manifest-path tools/cli/rr3-mkmod/Cargo.toml --bin rr3-mkmod -- rr3-<新域名>
 
 硬规约：模块之间零直连，只经 rr-ipc/rr-bus；依赖写 capabilities 能力名，不写模块名；
-主题必须先在 contracts/topics.toml 登记，前缀必须等于 manifest.name。
+主题必须先在 contracts/messaging/topics.toml 登记，前缀必须等于 manifest.name。

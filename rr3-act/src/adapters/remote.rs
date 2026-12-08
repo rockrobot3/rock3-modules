@@ -18,7 +18,7 @@ use rr3mod::BusHandle;
 use rr_hal_api::{Rr3HalError, Rr3PwmServo, RR3_PERIPH_AXIS_DEFAULT};
 use serde_json::{json, Map, Value};
 
-/// sense 的舵机命令面（contracts/topics.toml 在册，A9.1 落地）
+/// sense 的舵机命令面（contracts/messaging/topics.toml 在册，A9.1 落地）
 const RR3_SENSE_SERVO_TOPIC: &str = "rr3-sense/servo/set";
 /// sense 的只读探活面（在册 RPC，构造期确认桥主在位）
 const RR3_SENSE_OPS_TOPIC: &str = "rr3-sense/ops/list";

@@ -4,7 +4,7 @@
 //! 占格 `net.bt`（atom.toml）。SURFACE 是启动自述（组合件 rr3_connect_run 开头
 //! 逐字打印，契约面零改动红线）。**主题不登记**（方案 D5 显式裁定）：btctl 的
 //! 日志回放/远程命令语义已被承接，蓝牙链路暂无可发布事件——按"不预先占位"
-//! 纪律（conventions §3），启用事件面前须先改 contracts/topics.toml。BlueZ
+//! 纪律（conventions §3），启用事件面前须先改 contracts/messaging/topics.toml。BlueZ
 //! 真后端属板上件（cfg 门），骨架不 claim 真射频链路——`net.bt` 格因此记
 //! `placeholder`（0.0.5 批M MC-9 裁定 (a)：承诺 ≤ 事实，台账只认数据位）。
 

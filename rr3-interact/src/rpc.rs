@@ -132,14 +132,14 @@ mod tests {
         assert!(rr3_pcm_to_samples(&[0x01]).is_empty());
     }
 
-    /// 跨语言一致性（MC-1③）：`contracts/golden/tts-pcm-frames.json` 是 Python
+    /// 跨语言一致性（MC-1③）：`contracts/wire/golden/tts-pcm-frames.json` 是 Python
     /// 腿（rr3-brain 分帧）与本腿共读的同一份基准——把 golden 帧列逐帧解码入
     /// 收流缓冲，拼接流必须逐字节还原基准 PCM，seq/ms 同拍（两侧各自的单测钉
     /// 语义，这条钉"同一份字节基准两侧对得上"）。
     #[test]
     fn tts_pcm_buf_vector() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../contracts/golden/tts-pcm-frames.json");
+            .join("../../contracts/wire/golden/tts-pcm-frames.json");
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("读 golden {}: {e}", path.display()));
         let g: Value = serde_json::from_str(&text).expect("golden JSON 解析");

@@ -167,7 +167,7 @@ pub fn rr3_relay_err_text(e: &relay::Rr3RelayApplyError) -> String {
 }
 
 /// relay/state 摘要体：变化即发，seq 是本状态流自己的计数
-/// （contracts/events/act-relay_state.schema.json 的形状事实源）
+/// （contracts/messaging/events/act-relay_state.schema.json 的形状事实源）
 pub fn rr3_relay_state_body(seq: u64, on: bool) -> Value {
     json!({ "seq": seq, "on": on })
 }

@@ -29,7 +29,7 @@ modules/rr3-power/
 
 `subscribes` 为空是**设计**：低压关断是本模块的本地决策，不依赖总线、不等 brain
 （[`architecture.md`](../../docs/architecture/architecture.md) §7.3 安全兜底、
-[`contracts/topics.toml`](../../contracts/topics.toml) 同条 note）。总线路径故障不得影响关断。
+[`contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml) 同条 note）。总线路径故障不得影响关断。
 
 ## 心跳自报计数（0.0.4 批B，Q1 裁定）
 

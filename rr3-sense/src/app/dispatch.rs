@@ -67,7 +67,7 @@ const RR3_PCM_EMPTY_FRAMES_KEY: &str = "pcm_empty_frames";
 /// 之后首次到 12ms 再加 5，rrd 聚合值即全局最大——既保留峰值又不重复计。
 const RR3_TICK_JITTER_KEY: &str = "max_jitter_ms";
 
-/// 播放期门控的订阅主题（B批 b2，contracts/topics.toml 在册）：brain 的 TTS
+/// 播放期门控的订阅主题（B批 b2，contracts/messaging/topics.toml 在册）：brain 的 TTS
 /// 回放流，帧体带 `ms`（块内样点时长）——门控外推的数据源，零新契约（裁定②）。
 const RR3_TTS_PCM_TOPIC: &str = "rr3-brain/audio/tts_pcm";
 
