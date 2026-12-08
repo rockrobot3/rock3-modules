@@ -294,11 +294,30 @@ pub(super) fn rr3_say_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
+/// 宿主合成 WAV 读入上界（64 MiB）：TTS 片段远小于此，超界即误指/坏档。
+const RR3_SAY_WAV_MAX: u64 = 64 * 1024 * 1024;
+
 /// 合成到 WAV 并读回（临时目录清理由 [`rr3_say_pcm`] 统一收口）。
 fn rr3_say_file(text: &str, sample_rate: u32, path: &std::path::Path) -> Result<Vec<u8>, String> {
     let out = rr3_say_run(text, sample_rate, path)?;
     rr3_say_check(path, &out)?;
-    std::fs::read(path).map_err(|e| format!("读宿主合成 WAV 失败: {e}"))
+    rr3_wav_read(path)
+}
+
+/// 带帽读回 WAV（批824）：读取量由 [`RR3_SAY_WAV_MAX`] 决定，不由文件体量。
+fn rr3_wav_read(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(RR3_SAY_WAV_MAX + 1).read_to_end(&mut bytes))
+        .map_err(|e| format!("读宿主合成 WAV 失败: {e}"))?;
+    if bytes.len() as u64 > RR3_SAY_WAV_MAX {
+        return Err(format!(
+            "宿主合成 WAV 超上界 {RR3_SAY_WAV_MAX} 字节（误指或坏档）: {}",
+            path.display()
+        ));
+    }
+    Ok(bytes)
 }
 
 /// 免网兜底两档（mock 正弦 / 宿主 `say`）；real 云档回 None 交调用方触网。
