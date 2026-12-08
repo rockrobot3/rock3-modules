@@ -14,7 +14,7 @@ use rr_hal::Rr3PcmStream;
 use rr_ipc::rr3_base64_encode;
 use serde_json::{json, Value};
 
-use crate::boot::Rr3SenseConfig;
+use crate::app::boot::Rr3SenseConfig;
 use crate::capture::Rr3DoaFix;
 use crate::vad::Rr3VadEdge;
 

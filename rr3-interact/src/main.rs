@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 //! rr3-interact 入口（0.0.8 W-A 批4 拆分，ADR-0017 五层表装配层，≤80 行）。
-//! 装配只做启动编排：SURFACE 自述 → bootstrap → config 就绪行 → 播放/显示探活
-//! → 面板线程宿主 → Dispatcher 构造 → serve 主循环。机制在 dispatch（收流缓冲＋
-//! beep＋动作排空＋表情帧节拍），协议面在 rpc（载荷组装＋错误文案＋点名执行）；
-//! face/player 两原子与 panel 三件原位不动，功能守恒零改动。
+//! 装配只做启动编排：SURFACE 自述 → bootstrap → config 就绪行 → 播放/显示探活 → 面板线程
+//! 宿主 → Dispatcher 构造 → serve 主循环；机制在 dispatch，协议面在 rpc。
 
-mod boot;
-mod dispatch;
+mod adapters;
+mod app;
+mod domain;
 #[path = "../atoms/face/face.rs"]
 mod face;
-#[path = "panel/mod.rs"]
-mod panel;
 #[path = "../atoms/player/player.rs"]
 mod player;
+mod ports;
 mod rpc;
-mod tts_buf;
+
+use adapters::panel;
+use app::{boot, dispatch};
 
 use std::time::Duration;
 

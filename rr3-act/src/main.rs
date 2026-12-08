@@ -5,17 +5,19 @@
 //! [`rr3mod::serve`]。机制在 [`dispatch`]（11 字段＋on_rpc 四臂＋on_event 两臂＋on_tick
 //! led 节拍），协议面在 [`rpc`]；intent/reflex 宿主与 `atoms/` 原子件原位不动（§12.1）。
 
-mod boot;
-mod dispatch;
-mod intent;
+mod adapters;
+mod app;
+mod domain;
 #[path = "../atoms/led/led.rs"]
 mod led;
-mod reflex;
+mod ports;
 #[path = "../atoms/relay/relay.rs"]
 mod relay;
 mod rpc;
 #[path = "../atoms/servo/servo.rs"]
 mod servo;
+
+use app::{boot, dispatch};
 
 use std::time::Duration;
 

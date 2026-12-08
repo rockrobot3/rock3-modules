@@ -12,7 +12,7 @@ use rr_hal::provision_store::Rr3WifiStore;
 use rr_hal_api::{Rr3Link, Rr3LinkState};
 use serde_json::{json, Value};
 
-use crate::session;
+use crate::domain::session;
 use crate::wifi::{self, Rr3LinkCfg};
 
 // ── 四点名 handler（自原 composite.rs 逐字迁入；0.0.8 批2 起由 dispatch.rs

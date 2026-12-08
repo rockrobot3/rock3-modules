@@ -5,13 +5,16 @@
 //! Dispatcher 构造 → [`rr3mod::serve`] 主循环。机制在 [`dispatch`]（三节拍＋
 //! ops/list 点名＋载荷组装面＋轨压判定核），原子件在 `atoms/` 原位不动。
 
+mod adapters;
+mod app;
 #[path = "../atoms/battery/battery.rs"]
 mod battery;
-mod boot;
 #[path = "../atoms/charger/charger.rs"]
 mod charger;
-mod config;
-mod dispatch;
+mod domain;
+mod ports;
+
+use app::boot;
 
 use std::time::Duration;
 

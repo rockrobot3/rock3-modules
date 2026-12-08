@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 
-use crate::boot::RR3_DIALOG_MAX_UTTERANCE_MS;
+use crate::app::boot::RR3_DIALOG_MAX_UTTERANCE_MS;
 
 use super::{
     rr3_ops_groups_text, rr3_ops_slots_text, rr3_py_float_str, rr3_py_type_name,

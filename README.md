@@ -1,15 +1,23 @@
-# modules —— rr3-* 模块（生成器落盘五个文件）
+# modules —— rr3-* 模块（生成器落盘十个文件）
 
-每个模块固定由 `rr3-mkmod` 生成下列**五个文件**，缺件不合入
+每个模块固定由 `rr3-mkmod` 生成下列**十个文件**，缺件不合入
 （四类结构角色见 [naming.md](../docs/process/naming.md) §4，`Cargo.toml` 属"源码"那件的 crate 半边）：
 
     modules/rr3-<域>/
-    ├── module.toml   ← manifest：身份/能力/事件/资源/健康
-    │                    字段字典：base/runtime/rr-registry/src/module.schema.toml
-    ├── config.toml   ← 运行参数（改参数不碰源码，环境变量 RR3_ 前缀）
-    ├── Cargo.toml    ← 独立 crate（接总线时 path 依赖 rr-ipc / rr-bus）
-    ├── src/main.rs   ← 入口骨架（Rust crate）
-    └── README.md     ← 能力表 + 事件表 + 配置说明
+    ├── module.toml       ← manifest：身份/能力/事件/资源/健康
+    │                        字段字典：base/runtime/rr-registry/src/module.schema.toml
+    ├── config.toml       ← 运行参数（改参数不碰源码，环境变量 RR3_ 前缀）
+    ├── Cargo.toml        ← 独立 crate（接总线时 path 依赖 rr-ipc / rr-bus）
+    ├── src/main.rs       ← 入口骨架（声明六段）
+    ├── src/app/mod.rs    ← 应用段：启动装配与会话编排
+    ├── src/domain/mod.rs ← 领域段：纯规则与值类型，不含 I/O
+    ├── src/ports/mod.rs  ← 端口段：领域依赖的出站接口
+    ├── src/adapters/mod.rs ← 适配段：设备/网络/存储的具体实现
+    ├── src/rpc/mod.rs    ← 协议段：RPC 请求解析与载荷组装
+    └── README.md         ← 能力表 + 事件表 + 配置说明
+
+依赖方向固定：`app → domain`，`adapters` 实现 `ports` 的接口，`rpc` 只做协议面；
+反向依赖即评审退回。
 
 **`entry` 字段：在仓相对，装机绝对**。六份 `module.toml` 的 `entry` 写的是**相对**值
 （如 `entry = "rr3-sense"`）——它们是**契约工件**，不是注册输入：供 ② 步的

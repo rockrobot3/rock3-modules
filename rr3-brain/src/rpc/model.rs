@@ -3,9 +3,9 @@
 
 use serde_json::{json, Value};
 
-use crate::boot::{rr3_brain_cfg_parse, rr3_cloud_cfg_of, Rr3BrainCfg, Rr3LlmMode};
-use crate::cloud::Rr3LlmClient;
-use crate::config_store::{rr3_block_rewrite, rr3_config_persist};
+use crate::adapters::cloud::Rr3LlmClient;
+use crate::adapters::config_store::{rr3_block_rewrite, rr3_config_persist};
+use crate::app::boot::{rr3_brain_cfg_parse, rr3_cloud_cfg_of, Rr3BrainCfg, Rr3LlmMode};
 
 // ---------- 模型行面（ADR-0023：面板 CRUD + 切换 active + 连通性测试） ----------
 

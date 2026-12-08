@@ -7,14 +7,17 @@
 //! 载荷组装面），原子件在 `atoms/` 原位不动；session 云会话事务面留本模块
 //! （0.0.5 方案 §12.2——request 事务接入/运行面成分）。
 
-mod boot;
+mod adapters;
+mod app;
 #[path = "../atoms/bt/bt.rs"]
 mod bt;
-mod dispatch;
+mod domain;
+mod ports;
 mod rpc;
-mod session;
 #[path = "../atoms/wifi/wifi.rs"]
 mod wifi;
+
+use app::{boot, dispatch};
 
 use std::time::Duration;
 

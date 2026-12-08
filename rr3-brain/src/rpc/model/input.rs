@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::boot::rr3_base_url_check;
+use crate::app::boot::rr3_base_url_check;
 
 /// upsert 入参（一次解析；`key_ref` 三态：缺席 = 保留现值、空串 = 清除、
 /// 有值 = 校验后写——`key_ref_clear` 承载"空串清除"这一态）。
@@ -66,7 +66,7 @@ fn rr3_key_ref_input(name: &str, args: &Value) -> Result<(Option<String>, bool),
     if s.chars().any(char::is_whitespace) {
         return Err(format!("模型行 {name} api_key_ref 不得含空白: '{s}'"));
     }
-    if s.strip_prefix(crate::cloud::RR3_KEY_REF_ENV_PREFIX)
+    if s.strip_prefix(crate::adapters::cloud::RR3_KEY_REF_ENV_PREFIX)
         .is_some_and(|var| var.is_empty() || var.chars().any(char::is_whitespace))
     {
         return Err(format!(

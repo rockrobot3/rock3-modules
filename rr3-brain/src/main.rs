@@ -10,21 +10,21 @@
 //! 词表在 [`intent`]；云端三家客户端与共享原语在 [`cloud`]，件四五件套拆分——
 //! asr/llm/tts 各件纯机制经 `#[path]` 原位挂载。
 
+mod adapters;
+mod app;
 #[path = "../atoms/asr/asr.rs"]
 mod asr;
-mod boot;
-mod clock;
-mod cloud;
-mod config_store;
 #[path = "../atoms/dialog/dialog.rs"]
 mod dialog;
-mod dispatch;
-mod intent;
+mod domain;
 #[path = "../atoms/llm/llm.rs"]
 mod llm;
+mod ports;
 mod rpc;
 #[path = "../atoms/tts/tts.rs"]
 mod tts;
+
+use app::{boot, dispatch};
 
 use std::time::Duration;
 

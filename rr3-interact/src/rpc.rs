@@ -10,7 +10,7 @@
 
 use serde_json::{json, Value};
 
-use crate::boot::Rr3InteractCfg;
+use crate::app::boot::Rr3InteractCfg;
 
 mod face;
 mod pcm;
@@ -59,9 +59,9 @@ mod tests {
     use super::pcm::{rr3_pcm_integrity, rr3_pcm_to_samples};
     use super::tts::{rr3_tts_parse_args, rr3_tts_result};
     use super::*;
+    use crate::domain::tts_buf::Rr3TtsPcmBuf;
     use crate::face::{Rr3Face, Rr3FaceSetError};
     use crate::player::Rr3TtsPlayError;
-    use crate::tts_buf::Rr3TtsPcmBuf;
 
     /// 点名下钻与应答体形状（用例自件面随迁，I-8：承载层守字节面）。
     #[test]

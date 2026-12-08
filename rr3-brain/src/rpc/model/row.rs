@@ -5,8 +5,8 @@
 
 use serde_json::{json, Value};
 
-use crate::boot::Rr3LlmMode;
-use crate::cloud::rr3_key_set_of;
+use crate::adapters::cloud::rr3_key_set_of;
+use crate::app::boot::Rr3LlmMode;
 
 /// 模型行表快照（doc 内，缺表 = 空表；非数组点名拒——与 boot 同一文案）
 pub(super) fn rr3_model_rows(doc: &Value) -> Result<Vec<Value>, String> {

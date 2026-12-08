@@ -3,7 +3,7 @@
 //!
 //! 覆盖行实效重解析、列表快照零密钥、upsert/activate/delete 规则与写面自守。
 
-use crate::boot::{
+use crate::app::boot::{
     rr3_brain_cfg_parse, Rr3BrainCfg, RR3_CFG_TAIL_TOML, RR3_CLOUD_TOML, RR3_MODEL_ROWS_TOML,
 };
 use crate::rpc::{rr3_model_list, rr3_model_row_of, rr3_model_set_arm, rr3_model_test_arm};
@@ -207,13 +207,13 @@ fn model_arm_mock_row() {
     // env 纪律：云档是进程级现读值，改档必须持全 crate 的 env 锁并在结尾复位——
     // 此前裸 set_var 不还原，会把并发用例（wake_ack_pcm_reused 等）的 ASR 翻成
     // mock（2026-11-24 Linux/macOS 交替假红的根因）。
-    let _g = crate::cloud::testkit::env_lock();
-    std::env::set_var(crate::cloud::RR3_CLOUD_MODE_ENV, "mock");
+    let _g = crate::adapters::cloud::testkit::env_lock();
+    std::env::set_var(crate::adapters::cloud::RR3_CLOUD_MODE_ENV, "mock");
     let cfg = repo_cfg();
     let v = rr3_model_test_arm(&cfg, &json!({"name": "DeepSeek官方"})).unwrap();
     assert_eq!(v["ok"], json!(true));
     assert_eq!(v["mock"], json!(true));
     let e = rr3_model_test_arm(&cfg, &json!({"name": "不存在"})).unwrap_err();
     assert!(e.contains("模型行不认"), "{e}");
-    std::env::remove_var(crate::cloud::RR3_CLOUD_MODE_ENV);
+    std::env::remove_var(crate::adapters::cloud::RR3_CLOUD_MODE_ENV);
 }

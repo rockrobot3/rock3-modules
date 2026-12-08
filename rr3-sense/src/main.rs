@@ -7,19 +7,21 @@
 //! 协议面在 [`rpc`]（载荷组装＋dump/ops 快照体），原子件在 `atoms/` 原位不动
 //! （capture/env/imu/vad 四件）；三份清单功能守恒零改动。
 
-mod boot;
+mod adapters;
+mod app;
 #[path = "../atoms/capture/capture.rs"]
 mod capture;
-mod dispatch;
-mod doa_ring;
+mod domain;
 #[path = "../atoms/env/env.rs"]
 mod env;
 #[path = "../atoms/imu/imu.rs"]
 mod imu;
+mod ports;
 mod rpc;
-mod tts_gate;
 #[path = "../atoms/vad/vad.rs"]
 mod vad;
+
+use app::{boot, dispatch};
 
 use std::time::Duration;
 

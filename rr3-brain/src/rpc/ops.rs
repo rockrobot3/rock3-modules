@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 
-use crate::boot::{rr3_brain_model_row, Rr3BrainCfg};
+use crate::app::boot::{rr3_brain_model_row, Rr3BrainCfg};
 
 mod value;
 
@@ -281,7 +281,7 @@ fn rr3_row_store(brain: &mut Value, key: &str, new: &Value) -> Result<Value, Str
 /// Python float 的 f"{value}" 形状（错误文案逐字对位的数据基础）：整值不带 .0
 /// （Python f"{8000.0}" = "8000.0"，f"{1.5}" = "1.5"——注意与 str() 同形）。
 fn rr3_py_float_str(x: f64) -> String {
-    crate::boot::rr3_py_float_repr(x)
+    crate::app::boot::rr3_py_float_repr(x)
 }
 
 /// ops/set 臂（自 composite.py 主循环 ops/set 分支逐语义迁入）：args 剥
@@ -322,6 +322,6 @@ fn rr3_set_args(args: &Value) -> (String, String) {
 
 /// 模型行实效重解析（ops/set llm 组写后供客户端重建消费——dispatch.rs 接线；
 /// 与 rr3_brain_model_row 同源单真值）。
-pub(crate) fn rr3_model_row_of(cfg: &Rr3BrainCfg) -> Result<crate::boot::Rr3ModelRow, String> {
+pub(crate) fn rr3_model_row_of(cfg: &Rr3BrainCfg) -> Result<crate::app::boot::Rr3ModelRow, String> {
     rr3_brain_model_row(&cfg.doc)
 }

@@ -7,10 +7,10 @@
 use rr3mod::BusHandle;
 use serde_json::{json, Value};
 
-use crate::boot::Rr3PlayerCfg;
+use crate::app::boot::Rr3PlayerCfg;
+use crate::domain::tts_buf::Rr3TtsPcmBuf;
 use crate::face;
 use crate::player;
-use crate::tts_buf::Rr3TtsPcmBuf;
 
 use super::pcm::{rr3_pcm_integrity, rr3_pcm_to_samples};
 
