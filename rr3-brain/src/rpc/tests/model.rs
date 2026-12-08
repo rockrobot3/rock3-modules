@@ -45,6 +45,29 @@ fn temp_cfg() -> (std::path::PathBuf, std::path::PathBuf, Rr3BrainCfg) {
     (dir, path, cfg)
 }
 
+/// 配置重读上界（批814）：外部把 config 换大后，面板写面按坏档拒（运行期
+/// 内存不由文件体量决定），且原文件不被改写。
+#[test]
+fn model_cfg_oversize_rej() {
+    let (dir, path, mut cfg) = temp_cfg();
+    let big = vec![b'a'; (rr3mod::RR3_BOOT_FILE_MAX + 1) as usize];
+    std::fs::write(&path, &big).unwrap();
+    let e = rr3_model_set_arm(
+        &mut cfg,
+        &json!({
+            "op": "upsert",
+            "name": "X",
+            "base_url": "https://x.example/v1",
+            "model_id": "m",
+            "active": true,
+        }),
+    )
+    .unwrap_err();
+    assert!(e.contains("过大"), "超界须按坏档拒: {e}");
+    assert_eq!(std::fs::read(&path).unwrap(), big, "坏档不得被改写");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// 列表快照：逐键形状齐备、只回 key_ref/key_set（无密钥明文）、active 点名
 #[test]
 fn model_rows_secret() {

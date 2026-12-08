@@ -223,6 +223,27 @@ fn rr3_model_one_active(rows: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
+/// 配置重读带帽（批814）：同一份 config 在 boot 已按
+/// [`rr3mod::RR3_BOOT_FILE_MAX`] 上界读过；面板写面重读沿用同一上界——运行期
+/// 外部把文件换大时按坏档拒，写面内存不由文件体量决定。
+fn rr3_cfg_read_capped(path: &std::path::Path) -> Result<String, String> {
+    use std::io::Read;
+    let max = rr3mod::RR3_BOOT_FILE_MAX;
+    let f =
+        std::fs::File::open(path).map_err(|e| format!("读 config {} 失败: {e}", path.display()))?;
+    let mut bytes = Vec::new();
+    f.take(max + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("读 config {} 失败: {e}", path.display()))?;
+    if bytes.len() as u64 > max {
+        return Err(format!(
+            "config {} 过大（> 上限 {max} 字节，按坏档拒读）",
+            path.display()
+        ));
+    }
+    String::from_utf8(bytes).map_err(|e| format!("config {} 非 UTF-8: {e}", path.display()))
+}
+
 /// 落盘 + 内存提交：文本手术 → boot 解析器预核 → 原子落盘 → 文档树/模型行同步。
 /// 预核在落盘前，解析不过零字节进正档（失败面全部走完才动文件）。
 fn rr3_model_commit(
@@ -235,8 +256,7 @@ fn rr3_model_commit(
         .config_path
         .clone()
         .ok_or("模型行写面未接 config 路径（cfg.config_path 未注入）——本次未改任何文件")?;
-    let old_text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("读 config {} 失败: {e}", path.display()))?;
+    let old_text = rr3_cfg_read_capped(&path)?;
     let new_text = rr3_block_rewrite(&old_text, &rows)?;
     // 落盘前验证：新文本必须被 boot 解析器吃下（恰一 active/格式/URL 全过）
     let parsed = rr3_brain_cfg_parse(&new_text)?;
