@@ -1,7 +1,7 @@
 # rr3-connect
 
 连接模块：WiFi 链路、云端会话、蓝牙配网备选。结构由 `rr3-mkmod` 生成
-（[`conventions.md`](../../docs/process/conventions.md) §3）。
+（[`conventions.md`](../../docs/docs-rock/process/conventions.md) §3）。
 
 ## 目录结构
 
@@ -69,5 +69,5 @@ cargo run --manifest-path modules/rr3-connect/Cargo.toml --bin rr3-connect
 ```
 
 **交付到哪一批不在本文件登记**：NetworkManager / BlueZ 接入（rr-hal linux 后端，
-板上件 cfg 门骨架）今天有没有实现，唯一落点是 [`docs/status.md`](../../docs/status.md)；
-门禁与用例条数见 [`docs/process/conventions.md`](../../docs/process/conventions.md) §2。
+板上件 cfg 门骨架）今天有没有实现，唯一落点是 [`docs/status.md`](../../docs/docs-rock/status.md)；
+门禁与用例条数见 [`docs/process/conventions.md`](../../docs/docs-rock/process/conventions.md) §2。

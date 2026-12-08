@@ -1,7 +1,7 @@
 # modules —— rr3-* 模块（生成器落盘十个文件）
 
 每个模块固定由 `rr3-mkmod` 生成下列**十个文件**，缺件不合入
-（四类结构角色见 [naming.md](../docs/process/naming.md) §4，`Cargo.toml` 属"源码"那件的 crate 半边）：
+（四类结构角色见 [naming.md](../docs/docs-rock/process/naming.md) §4，`Cargo.toml` 属"源码"那件的 crate 半边）：
 
     modules/rr3-<域>/
     ├── module.toml       ← manifest：身份/能力/事件/资源/健康
@@ -29,7 +29,7 @@
 把这条门禁与"文案必须点名绝对路径"钉着。所以：**不要为了让门禁放行而把仓内 `module.toml`
 改成绝对路径**（那会把契约工件变成注册输入，等于用仓内夹具去定义生产语义）；绝对 `entry`
 由装机环节写入——磁盘装载与打包时的路径改写今天做到哪一步属实况，见
-[`docs/status.md`](../docs/status.md)。
+[`docs/status.md`](../docs/docs-rock/status.md)。
 
 **目录里有什么**：六个模块位都已建好，六模块全 Rust 同形——rr3-sense / rr3-act /
 rr3-interact / rr3-power / rr3-connect / rr3-brain（批N32 件四起 rr3-brain 亦 Rust 化，
@@ -42,7 +42,7 @@ rr3-interact / rr3-power / rr3-connect / rr3-brain（批N32 件四起 rr3-brain 
 
 根目录**不放**其它文档与构建现场（espidf 的 `.embuild`/`sdkconfig*` 由仓根
 `.gitignore` 统一排除）；每个模块的内构目录见各自 README 与
-[`architecture.md`](../docs/architecture/architecture.md) §3。
+[`architecture.md`](../docs/docs-rock/architecture/architecture.md) §3。
 
 **六份 README 同形**（2026-11-27 批73 裁定）：小节固定为 *目录结构 → 总线面 →
 心跳自报计数 → 本地自检*，模块专属小节只准插在"总线面"之后（如 interact 的 Web 面板、
@@ -53,8 +53,8 @@ brain 的意图规则面）。**没有自报计数的模块也要写这一节**�
 机器把关：② 步校验六份 `module.toml` 并钉住模块集合，④ 步编译六模块 crate
 （modules/ 下独立工程全量，连同 tools/、base/ota 同口径）。
 **这些入口今天做到哪一步**（只有自述、还是已接总线）属实况，唯一落点
-[`docs/status.md`](../docs/status.md)；测试条数只登记在
-[`docs/process/conventions.md`](../docs/process/conventions.md) §2，本文件都不抄。
+[`docs/status.md`](../docs/docs-rock/status.md)；测试条数只登记在
+[`docs/process/conventions.md`](../docs/docs-rock/process/conventions.md) §2，本文件都不抄。
 
 生成新模块（CWD 必须是仓库根，默认输出目录是相对的 `modules/`）：
 

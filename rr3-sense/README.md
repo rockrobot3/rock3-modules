@@ -1,7 +1,7 @@
 # rr3-sense
 
 感知模块：麦克风阵列采集、环境传感器、IMU。结构由 `rr3-mkmod` 生成
-（[`conventions.md`](../../docs/process/conventions.md) §3）。
+（[`conventions.md`](../../docs/docs-rock/process/conventions.md) §3）。
 
 ## 目录结构
 
@@ -59,5 +59,5 @@ capture/dump 点名的应答形状、pcm/vad 事件体的字节级事实源在�
 [`contracts/messaging/events/sense-audio-vad_start.schema.json`](../../contracts/messaging/events/sense-audio-vad_start.schema.json)）。
 
 **实况不在本文件登记**：ALSA 后端能否真机上板、env/imu 两路是否已接 HAL，唯一落点
-[`docs/status.md`](../../docs/status.md)；
-门禁与用例条数见 [`docs/process/conventions.md`](../../docs/process/conventions.md) §2。
+[`docs/status.md`](../../docs/docs-rock/status.md)；
+门禁与用例条数见 [`docs/process/conventions.md`](../../docs/docs-rock/process/conventions.md) §2。

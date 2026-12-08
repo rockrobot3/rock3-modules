@@ -1,7 +1,7 @@
 # rr3-interact
 
 交互模块：表情屏、TTS 播放、Web 面板。结构由 `rr3-mkmod` 生成
-（[`conventions.md`](../../docs/process/conventions.md) §3）。
+（[`conventions.md`](../../docs/docs-rock/process/conventions.md) §3）。
 
 ## 目录结构
 
@@ -98,9 +98,9 @@ cargo test --manifest-path modules/rr3-interact/Cargo.toml
 音频后端 `RR3_HAL_BACKEND`（sim / linux）；让 rrd boot spawn 本模块则三者都由它注入。
 两个 rpc 点名的应答形状（`{"played_ms","chars"}` / `{"expression","previous"}`）与
 业务性失败折 `result.error`（而非断链）的口径，事实源在 `main.rs` /
-[`docs/reference/rrd-rpc.md`](../../docs/reference/rrd-rpc.md) §8。
+[`docs/reference/rrd-rpc.md`](../../docs/docs-rock/reference/rrd-rpc.md) §8。
 
 本目录交出的是 M3 实装 + manifest + Web 面板（0.0.4 批C：九端点 HTTP 服务 +
 单文件静态页，监听面缺省回环）。**屏驱与真 TTS 今天有没有实现**属实况，唯一落点
-[`docs/status.md`](../../docs/status.md)；
-门禁与用例条数见 [`docs/process/conventions.md`](../../docs/process/conventions.md) §2。
+[`docs/status.md`](../../docs/docs-rock/status.md)；
+门禁与用例条数见 [`docs/process/conventions.md`](../../docs/docs-rock/process/conventions.md) §2。
