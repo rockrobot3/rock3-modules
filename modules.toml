@@ -1,0 +1,45 @@
+# modules 管理仓清单（ADR-0032 裁定 1 / ADR-0034 裁定 4）
+# 本文件只声明六个模块叶的落点与远端；revision 由伞仓 rock3.lock 持有。
+# 叶子一律克隆到固定路径 modules/<名>/，Rust path 依赖（../../base/...）不改。
+# rr3-sdk 在 Phase 7 增列，本阶段仍随管理仓提交。
+schema = 1
+
+[repo]
+name = "rock3-modules"
+kind = "manager"
+
+[leaf.act]
+name = "rr3-act"
+path = "rr3-act"
+url = "git@atomgit.com:rockrobot/rr3-act.git"
+depends = ["contracts", "base"]
+
+[leaf.brain]
+name = "rr3-brain"
+path = "rr3-brain"
+url = "git@atomgit.com:rockrobot/rr3-brain.git"
+depends = ["contracts", "base"]
+
+[leaf.connect]
+name = "rr3-connect"
+path = "rr3-connect"
+url = "git@atomgit.com:rockrobot/rr3-connect.git"
+depends = ["contracts", "base"]
+
+[leaf.interact]
+name = "rr3-interact"
+path = "rr3-interact"
+url = "git@atomgit.com:rockrobot/rr3-interact.git"
+depends = ["contracts", "base"]
+
+[leaf.power]
+name = "rr3-power"
+path = "rr3-power"
+url = "git@atomgit.com:rockrobot/rr3-power.git"
+depends = ["contracts", "base"]
+
+[leaf.sense]
+name = "rr3-sense"
+path = "rr3-sense"
+url = "git@atomgit.com:rockrobot/rr3-sense.git"
+depends = ["contracts", "base"]
