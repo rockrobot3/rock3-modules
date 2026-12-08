@@ -1,4 +1,4 @@
-# espidf 档编译面配置（批N8 件三，照 tools/espidf-sentinel/.cargo/config.toml 先例）。
+# espidf 档编译面配置（批N8 件三，照 tools/firmware/espidf-sentinel/.cargo/config.toml 先例）。
 # **双档工程不写死 [build] target**（宿主 linux 档照常进门禁 ④/⑥ 扫面）——门脚本
 # 显式 --target xtensa-esp32-espidf；target 级 linker/rustflags 只作用于该目标，宿主
 # 不取用。注意 `[unstable] build-std` 是**无条件解析**的（不是"仅带 --target 才读"）：

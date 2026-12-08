@@ -312,7 +312,7 @@ fn rr3_rail_state_body(seq: u64, mv: u16, age_ms: u32, tier_name: &str) -> Value
 }
 
 // ---------- 轨压档位机制切片（批N2 件五，P-9 归属搬家——机制不动） ----------
-// 板侧真值 = tools/esp32-periph-base/src/power.rs 的 `tier_of`/`RailJudge`，逐字
+// 板侧真值 = tools/firmware/esp32-periph-base/src/power.rs 的 `tier_of`/`RailJudge`，逐字
 // 对照迁入组合件层；板侧文件不改（rtos 档自持）。搬家后两条线同源一个判定核：
 // 电平管档位（每拍分类），边沿管事件（每低电段首拍报一次），共用同一对阈值，
 // "向下档变"与"边沿事件"逐拍等价。阈值策略量由 config 注入，机制零策略载荷。

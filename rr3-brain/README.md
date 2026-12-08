@@ -61,7 +61,7 @@ C14（ADR-0019 修订 2 ②，2026-10-10 评审裁定）：原申报的 `rr3-int
 # 单测
 cargo test --manifest-path modules/rr3-brain/Cargo.toml
 # 四真进程全语音对话闭环（rrd + rr3-sense + rr3-brain + rr3-interact 真二进制，云端 mock）
-cargo run --manifest-path tools/sim/Cargo.toml --bin rr3-sim -- --brain
+cargo run --manifest-path tools/sim/rr3-sim/Cargo.toml --bin rr3-sim -- --brain
 ```
 
 M4 交付面（ADR-0014，批N32 件二起 ureq+rustls 承载）：云端链路 ASR / LLM / TTS 已按

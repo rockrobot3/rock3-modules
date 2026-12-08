@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! 链接参数接力（照 tools/espidf-sentinel/build.rs，批W1 同款；与
+//! 链接参数接力（照 tools/firmware/espidf-sentinel/build.rs，批W1 同款；与
 //! modules/rr3-act/build.rs 同形）。
 //!
 //! esp-idf-sys 的 build 脚本经 `cargo:rustc-link-arg` 发射的 `--ldproxy-linker`

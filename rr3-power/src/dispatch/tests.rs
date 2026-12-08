@@ -241,7 +241,7 @@ fn parity_leg2_power_rail_tier_effective_matches_ruling_semantics() {
 
 // ---------- 轨压监测归属搬家用例（批N2 件五，P-9：机制不动、归属搬家） ----------
 // 判定核切片（rr3_rail_tier_of / Rr3RailJudge）与 ⑥-c2 消费执法点（rr3_rail_beat）
-// 的用例落本文件；板侧 tools/esp32-periph-base 的 tier_of/RailJudge 不改，语义逐字对照。
+// 的用例落本文件；板侧 tools/firmware/esp32-periph-base 的 tier_of/RailJudge 不改，语义逐字对照。
 
 #[test]
 fn rail_body_four_keys() {
