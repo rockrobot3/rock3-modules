@@ -18,6 +18,7 @@ use rr_hal_api::Rr3AudioSource;
 
 use crate::capture::Rr3AudioConfig;
 use crate::vad::Rr3VadConfig;
+use rr_audio_mech::Rr3VadTune;
 
 mod caps;
 
@@ -96,6 +97,9 @@ fn rr3_reflex_warn(cfg: &Rr3SenseConfig, has_cmd: bool, backend: &str) {
 pub struct Rr3SenseConfig {
     pub audio: Rr3AudioConfig,
     pub vad: Rr3VadConfig,
+    /// 自适应阈值剖面（批839）：`None` = 关闭（阈值按 `vad` 静态值）；
+    /// `Some` = 每 ~2.56s 空闲窗按底噪中位整定一次（机制在 `rr-audio-mech::noise`）。
+    pub vad_tune: Option<Rr3VadTune>,
     pub doa: Rr3DoaConfig,
     pub reflex: Rr3ReflexConfig,
 }
@@ -142,6 +146,7 @@ impl Default for Rr3SenseConfig {
                 frame_ms: 20,
             },
             vad: Rr3VadConfig::default(),
+            vad_tune: None,
             doa: Rr3DoaConfig {
                 bin_threshold_deg: 30,
                 window_ms: 1000,
@@ -161,6 +166,9 @@ impl Default for Rr3SenseConfig {
     }
 }
 
+/// 段解析器签名（装配面单表循环；四段同形）。
+type Rr3SenseParser = fn(Option<&toml::Value>, &mut Rr3SenseConfig) -> Result<(), String>;
+
 /// 解析配置文本：缺键回落默认，类型错显式报错（不静默吞）。
 pub(crate) fn rr3_sense_cfg_parse(text: &str) -> Result<Rr3SenseConfig, String> {
     let root: toml::Value = text
@@ -168,10 +176,11 @@ pub(crate) fn rr3_sense_cfg_parse(text: &str) -> Result<Rr3SenseConfig, String> 
         .map_err(|e| format!("配置不是合法 TOML: {e}"))?;
     let mut cfg = Rr3SenseConfig::default();
     let section = root.get("rr3-sense");
-    rr3_cfg_audio(section, &mut cfg)?;
-    rr3_cfg_vad(section, &mut cfg)?;
-    rr3_cfg_doa(section, &mut cfg)?;
-    rr3_cfg_reflex(section, &mut cfg)?;
+    // 四段解析同签名：单表循环（装配面少四条重复 `?`，段序即表序）
+    let parsers: [Rr3SenseParser; 4] = [rr3_cfg_audio, rr3_cfg_vad, rr3_cfg_doa, rr3_cfg_reflex];
+    for parse in parsers {
+        parse(section, &mut cfg)?;
+    }
     caps::rr3_sense_cfg_check(&cfg)?;
     Ok(cfg)
 }
@@ -230,6 +239,41 @@ fn rr3_cfg_vad(section: Option<&toml::Value>, cfg: &mut Rr3SenseConfig) -> Resul
     rr3_cfg_i64(vad, "rms_tail", &mut cfg.vad.rms_tail)?;
     rr3_cfg_u64(vad, "silence_tail_ms", &mut cfg.vad.silence_tail_ms)?;
     rr3_cfg_u64(vad, "min_speech_ms", &mut cfg.vad.min_speech_ms)?;
+    let mut tune = Rr3VadTune {
+        start_q8: 384,
+        tail_q8: 320,
+        start_min: 300,
+        start_max: 4000,
+        tail_min: 200,
+    };
+    let mut on = false;
+    rr3_cfg_bool(vad, "tune", &mut on)?;
+    if on {
+        rr3_cfg_tune_fields(vad, &mut tune)?;
+        cfg.vad_tune = Some(tune);
+    }
+    Ok(())
+}
+
+/// 自适应阈值五键（批839）：单表循环带范围判据——Q8 倍率 1..=4096（0 会把
+/// 阈值压成 0，底噪一起音就永远有声），上下界在 i16 采样域；上下界次序由
+/// 机制侧 [`rr3_audio_mech::rr3_vad_tune`] 归一（上界不低于下界），不在装配面
+/// 重复判。
+fn rr3_cfg_tune_fields(vad: &toml::Value, t: &mut Rr3VadTune) -> Result<(), String> {
+    for (key, slot, lo, hi) in [
+        ("tune_start_q8", &mut t.start_q8, 1, 4096),
+        ("tune_tail_q8", &mut t.tail_q8, 1, 4096),
+        ("tune_start_min", &mut t.start_min, 1, 32767),
+        ("tune_start_max", &mut t.start_max, 1, 32767),
+        ("tune_tail_min", &mut t.tail_min, 0, 32767),
+    ] {
+        rr3_cfg_i64(vad, key, slot)?;
+        if !(lo..=hi).contains(slot) {
+            return Err(format!(
+                "[rr3-sense.vad] {key} 须在 {lo}..={hi}，收到 {slot}"
+            ));
+        }
+    }
     Ok(())
 }
 

@@ -34,6 +34,8 @@ impl Rr3SenseDispatcher {
         let frames_per_tick =
             capture::rr3_frames_per_tick(cfg.audio.sample_rate, cfg.audio.frame_ms);
         let vad = Rr3VadState::rr3_vad_new(cfg.vad, cfg.audio.frame_ms);
+        let vad_base = cfg.vad;
+        let vad_tune = cfg.vad_tune;
         let doa_cfg = capture::Rr3DoaCfg {
             sample_rate_hz: cfg.audio.sample_rate,
             frame_ms: cfg.audio.frame_ms,
@@ -57,6 +59,10 @@ impl Rr3SenseDispatcher {
             cfg,
             frames_per_tick,
             vad,
+            vad_tune,
+            vad_base,
+            noise: rr_audio_mech::Rr3NoiseEst::rr3_new(),
+            tune_ticks: 0,
             tick: Duration::from_millis(cfg.audio.frame_ms),
             seq: 0,
             cmd_tx,

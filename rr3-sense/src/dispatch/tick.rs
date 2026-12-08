@@ -25,6 +25,12 @@ use super::{
     RR3_VAD_ONSET_GATED_KEY,
 };
 
+/// 自适应整定节奏（批839）：128 个空闲帧（20ms 帧 ≈2.56s）整定一次。底噪样本
+/// 环本身也是 128 帧；每拍排序是 O(n²)，不能每 20ms 跑，2.56s 足够跟环境漂移。
+const RR3_VAD_TUNE_EVERY: u32 = 128;
+/// 整定次数计数键（运维面：偏低说明现场一直有人说话/一直没静下来，阈值没跟）
+const RR3_VAD_TUNE_KEY: &str = "vad_tune";
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use super::{RR3_REFLEX_PAN_CMDS_KEY, RR3_REFLEX_TILT_CENTER_DEG};
 
@@ -149,7 +155,10 @@ impl Rr3SenseDispatcher {
         now: Instant,
         bus: &BusHandle,
     ) -> Result<(), String> {
-        let Some(edge) = self.vad.rr3_vad_feed(&pcm.samples) else {
+        let edge = self.vad.rr3_vad_feed(&pcm.samples);
+        // 自适应整定随喂帧推进（无沿也要走）：只采空闲帧，语音段不污染底噪中位。
+        self.rr3_vad_tune_step(bus);
+        let Some(edge) = edge else {
             return Ok(());
         };
         // 拍时刻入参（`now`）统一用作门判基准：本拍内不二次读时钟，
@@ -164,11 +173,40 @@ impl Rr3SenseDispatcher {
             return Ok(());
         }
         let doa_deg = self.rr3_vad_publish(&edge, bus)?;
-        match edge {
-            Rr3VadEdge::Onset { .. } => self.rr3_vad_pan(doa_deg, gate_open),
-            Rr3VadEdge::Offset { .. } => self.rr3_vad_stop(now, bus),
+        if matches!(edge, Rr3VadEdge::Onset { .. }) {
+            self.rr3_vad_pan(doa_deg, gate_open);
+        } else {
+            self.rr3_vad_stop(now, bus);
         }
         Ok(())
+    }
+
+    /// 自适应阈值整定（批839，机制在 `rr-audio-mech::noise`）：空闲帧入底噪环，
+    /// 窗满后每 [`RR3_VAD_TUNE_EVERY`] 个空闲帧按中位整定一次起音/收尾阈值。
+    /// 语音态不入环也不整定——把说话声算进底噪会把阈值越抬越高（自激致聋）；
+    /// 关闭档（`vad_tune = None`）本函数零成本直返，行为与旧版逐点等价。
+    fn rr3_vad_tune_step(&mut self, bus: &BusHandle) {
+        let Some(tune) = self.vad_tune else {
+            return;
+        };
+        if self.vad.rr3_in_speech() {
+            return;
+        }
+        self.noise.rr3_feed(self.vad.rr3_last_rms());
+        if !self.noise.rr3_ready() {
+            return;
+        }
+        self.tune_ticks += 1;
+        if self.tune_ticks < RR3_VAD_TUNE_EVERY {
+            return;
+        }
+        self.tune_ticks = 0;
+        let Some(noise) = self.noise.rr3_median() else {
+            return;
+        };
+        self.vad
+            .rr3_vad_retune(rr_audio_mech::rr3_vad_tune(noise, &tune, self.vad_base));
+        bus.counter_bump(RR3_VAD_TUNE_KEY, 1);
     }
 
     /// 边沿发布（两沿同址）：DoA 仅 onset 判（offset 静音无方向可判），判向窗 =

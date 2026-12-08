@@ -171,3 +171,49 @@ fn cfg_toml_reg_values() {
         "reflex 段不在 config.toml——出厂不开反射环"
     );
 }
+
+/// 自适应阈值剖面（批839）：tune 开档解析倍率/上下界，关档保持 None；
+/// 0 倍率、上下界倒序、收尾上界越起音上限都在装载期点名拒。
+#[test]
+fn cfg_vad_tune() {
+    assert!(
+        rr3_sense_cfg_parse("[rr3-sense.vad]\ntune = true\n")
+            .unwrap()
+            .vad_tune
+            .is_some(),
+        "开档即取缺省剖面"
+    );
+    let c = rr3_sense_cfg_parse(
+        "[rr3-sense.vad]\ntune = true\ntune_start_q8 = 284\ntune_tail_q8 = 256\n\
+         tune_start_min = 650\ntune_start_max = 2500\ntune_tail_min = 500\n",
+    )
+    .unwrap();
+    let t = c.vad_tune.expect("开档");
+    assert_eq!((t.start_q8, t.tail_q8), (284, 256));
+    assert_eq!((t.start_min, t.start_max, t.tail_min), (650, 2500, 500));
+    assert!(
+        rr3_sense_cfg_parse("").unwrap().vad_tune.is_none(),
+        "缺省关档"
+    );
+    let bad = "[rr3-sense.vad]\ntune = true\n";
+    assert!(
+        rr3_sense_cfg_parse(&format!("{bad}tune_start_q8 = 0\n")).is_err(),
+        "0 倍率拒（阈值会被压成 0）"
+    );
+    assert!(
+        rr3_sense_cfg_parse(&format!("{bad}tune_start_max = 0\n")).is_err(),
+        "上界 0 拒（阈值恒为 0）"
+    );
+    assert!(
+        rr3_sense_cfg_parse(&format!("{bad}tune_start_min = 40000\n")).is_err(),
+        "越 i16 采样域拒"
+    );
+    // 上下界倒序不在装配面拒：机制侧 rr3_vad_tune 归一（上界不低于下界）
+    assert!(
+        rr3_sense_cfg_parse(&format!(
+            "{bad}tune_start_min = 3000\ntune_start_max = 1000\n"
+        ))
+        .is_ok(),
+        "倒序配置交机制归一"
+    );
+}

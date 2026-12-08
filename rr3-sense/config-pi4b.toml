@@ -15,8 +15,19 @@ frame_ms = 20
 [rr3-sense.vad]
 # 2026-11-22 现场标定：安静段底噪低，120 为起音门；window_rms_min 同口径。
 rms_start = 120
-silence_tail_ms = 700   # 判停尾静音（句内换气不切段）
+# 2026-12-08 产品取向：判停尾静音与 esp32 档对齐 400ms（原 700ms 为"句内换气
+# 不切段"）；300ms 目标待板上重标后下调——本档先吃自适应阈值（换气高于底噪
+# 中位时不计入静音），再缩短尾窗。旧 700 档注释保留于 git 历史。
+silence_tail_ms = 400
 min_speech_ms = 200
+
+# 自适应阈值（批839）：安静的 Pi 档底噪低，倍率取 1.5×/1.25×，下界 120 保底。
+tune = true
+tune_start_q8 = 384     # 1.50×
+tune_tail_q8 = 320      # 1.25×
+tune_start_min = 120
+tune_start_max = 3000
+tune_tail_min = 100
 
 [rr3-sense.doa]
 bin_threshold_deg = 30  # DoA 三档边界

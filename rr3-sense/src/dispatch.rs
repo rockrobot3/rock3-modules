@@ -25,6 +25,7 @@ mod tick;
 use std::time::{Duration, Instant};
 
 use rr3mod::{BusHandle, Dispatcher};
+use rr_audio_mech::{Rr3NoiseEst, Rr3VadTune};
 use rr_hal_api::Rr3AudioCfg;
 use rr_hal_api::Rr3AudioSource;
 use serde_json::{json, Value};
@@ -37,7 +38,7 @@ use crate::capture;
 use crate::doa_ring::Rr3DoaRing;
 use crate::rpc;
 use crate::tts_gate::Rr3TtsGate;
-use crate::vad::Rr3VadState;
+use crate::vad::{Rr3VadConfig, Rr3VadState};
 
 use nod::Rr3NodState;
 use pcm::Rr3FrameBuf;
@@ -106,6 +107,15 @@ pub(crate) struct Rr3SenseDispatcher {
     /// capture::rr3_frames_per_tick 预计算一次（方案 §4.3 字段级规格字面）
     frames_per_tick: usize,
     vad: Rr3VadState,
+    /// 自适应阈值剖面（批839）：`None` = 关闭，阈值恒为 `vad_base`；`Some` =
+    /// 空闲帧采底噪、按中位整定两阈值（机制在 `rr-audio-mech::noise`）。
+    vad_tune: Option<Rr3VadTune>,
+    /// 静态基线：整定只换 `rms_start/rms_tail`，时间窗（判停/最短语音）原样取自本值。
+    vad_base: Rr3VadConfig,
+    /// 底噪样本环（128 帧 ≈ 2.56s，仅空闲帧入环）。
+    noise: Rr3NoiseEst,
+    /// 距上次整定的空闲帧数（排序只在到点时跑一次）。
+    tune_ticks: u32,
     /// frame_ms——自 pacing 余量睡眠基准
     tick: Duration,
     /// pcm / vad 共用流序（现况）
