@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! 播报流水线（批841）：应答断句、逐片合成/下发与播放点名。
+//! 播报流水线（批841/842）：应答断句、逐片合成下发与点名播放；片间合成走
+//! 预取线程，播放与下一片合成并行。
+
+use std::sync::mpsc;
 
 use super::*;
+use crate::cloud::Rr3TtsClient;
 use crate::tts::rr3_split_sentences;
+
+/// 预取通道容量（批842）：只领先一片——合成下一片的同时播当前片；再大只是
+/// 多占内存、拉长弃轮后线程的存活期，不会进一步缩短片间停顿。
+const RR3_SAY_PREFETCH: usize = 1;
 
 /// 播报单元：待合成文本 ＋ 可复用 PCM（唤醒固定应答的启动预合成）。
 pub(super) struct Rr3SayUnit {
@@ -43,13 +51,15 @@ impl Rr3BrainDispatcher {
             .collect()
     }
 
-    /// 逐片播报（批841）：每片 合成 → 下发 → 点名播放。首片单独走"意图广播 →
-    /// 起播"（批838 语义：动作在播报期间执行，不等说完）；失败两档——首片合成
+    /// 逐片播报（批841/842）：每片 合成 → 下发 → 点名播放。首片单独走"意图广播
+    /// → 起播"（批838 语义：动作在播报期间执行，不等说完）；失败两档——首片合成
     /// 失败 = 整轮弃（旧语义，None），后续片失败 = 播报截断（已播部分照账：
     /// 应答文本已产出，`rounds_replied` 不受影响）。
     ///
-    /// 片间仍有合成耗时（真无缝需播放面边收边播的工作线程，批842 跟进）；但
-    /// 长应答的首音只等首句，不再等整段。
+    /// 预取（批842）：首片起播的同时，后台线程按序合成剩余片（容量 1，只领先
+    /// 一片）——云端合成耗时被当前片播放吃掉，片间不再出现"合成停顿"；起播
+    /// 到播完是连续音流。`tts_cost_ms` 因此是播报段墙钟（合成与播放重叠），
+    /// 不再是"纯合成耗时"。
     pub(super) fn rr3_turn_say<B: Rr3TurnBus>(
         &mut self,
         bus: &B,
@@ -67,6 +77,7 @@ impl Rr3BrainDispatcher {
         let Some(mut pcm) = self.rr3_unit_pcm(bus, trace, &first) else {
             return Ok(None);
         };
+        let prefetched = rr3_say_prefetch(self.clients.tts.clone(), rest.map(|u| u.text).collect());
         let first_ms = Self::rr3_pcm_ms(&mut pcm);
         // 意图→动作映射在 brain（策略层唯一归属，0.0.3 Q1 裁定）：结构化 actions
         // 随 intent/result 广播，执行器按 exposes 归属门各自认领（brain 不单播不
@@ -82,17 +93,21 @@ impl Rr3BrainDispatcher {
             actions_n,
             played_ms: self.rr3_turn_play(bus, trace, &first.text, &pcm)?,
         };
-        for unit in rest {
-            let Some(mut pcm) = self.rr3_unit_pcm(bus, trace, &unit) else {
-                eprintln!(
-                    "轮次 {trace}: 第 {} 片合成失败，播报截断（已播 {}ms）",
-                    said.units + 1,
-                    said.total_ms
-                );
-                break;
+        for (text, res) in prefetched {
+            let mut pcm = match res {
+                Ok(pcm) => pcm,
+                Err(e) => {
+                    bus.counter_bump("tts_fail", 1);
+                    eprintln!(
+                        "轮次 {trace}: 第 {} 片合成失败，播报截断（已播 {}ms，{e}）",
+                        said.units + 1,
+                        said.total_ms
+                    );
+                    break;
+                }
             };
             let ms = Self::rr3_pcm_ms(&mut pcm);
-            said.played_ms += self.rr3_turn_play(bus, trace, &unit.text, &pcm)?;
+            said.played_ms += self.rr3_turn_play(bus, trace, &text, &pcm)?;
             said.total_ms += ms;
             said.units += 1;
         }
@@ -170,4 +185,24 @@ impl Rr3BrainDispatcher {
         let samples = pcm.len() as u64 / 2;
         samples / 16_000 * 1000 + samples % 16_000 * 1000 / 16_000
     }
+}
+
+/// 预取合成（批842）：待播片按序在后台线程合成，逐片回 `(文本, 结果)`。接收端
+/// 提前消失（首片弃轮/播放点名写失败/截断 break）时下一次 send 即返回 Err，
+/// 线程自行退出——不做取消协议，也不留守护线程。客户端只持 base_url/model/
+/// timeout 三个值，克隆进线程即与主循环解耦（不共享可变状态）。
+pub(super) fn rr3_say_prefetch(
+    tts: Rr3TtsClient,
+    texts: Vec<String>,
+) -> mpsc::Receiver<(String, Result<Vec<u8>, String>)> {
+    let (tx, rx) = mpsc::sync_channel(RR3_SAY_PREFETCH);
+    std::thread::spawn(move || {
+        for text in texts {
+            let res = tts.rr3_synthesize(&text, RR3_TTS_SAMPLE_RATE);
+            if tx.send((text, res)).is_err() {
+                return;
+            }
+        }
+    });
+    rx
 }

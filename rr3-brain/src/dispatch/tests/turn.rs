@@ -356,3 +356,26 @@ fn log_text_single_line() {
     assert_eq!(s, "第一行\\n第二行\\r回退\\t制表\\\\n字面\\u{7}");
     assert!(!s.chars().any(char::is_control), "不得残留控制字符");
 }
+
+/// 预取合成（批842）：结果按输入序回收、逐片 PCM 与同参数直合成逐字节一致
+/// ——后台线程不得改序、不得丢片（片间连续音流的前提）。
+#[test]
+fn prefetch_keeps_order() {
+    let (_dp, _g) = mock_dispatcher(cfg());
+    let client = crate::cloud::Rr3TtsClient::new("u", "t", 5.0);
+    let texts = vec!["第一句内容。".to_string(), "第二句内容。".to_string()];
+    let rx = super::super::say::rr3_say_prefetch(client, texts.clone());
+    let got: Vec<(String, Vec<u8>)> = rx
+        .iter()
+        .map(|(text, res)| (text, res.expect("mock 合成必成")))
+        .collect();
+    assert_eq!(got.len(), texts.len(), "片数不丢");
+    for (i, (text, pcm)) in got.iter().enumerate() {
+        assert_eq!(text, &texts[i], "回收顺序 = 输入顺序");
+        assert_eq!(
+            pcm,
+            &crate::tts::rr3_sine_pcm(text, RR3_TTS_SAMPLE_RATE),
+            "逐片 PCM 与直合成一致"
+        );
+    }
+}

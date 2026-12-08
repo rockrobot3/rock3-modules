@@ -211,6 +211,9 @@ impl Rr3LlmClient {
 
 /// TTS 合成客户端（CosyVoice2）：文本 → PCM 字节流（s16le）。M4 的 PCM 是验证性
 /// 消费（非空 + 时长换算入日志）；真播放随 M5 板上 ALSA sink（ADR-0014 裁定 3）。
+/// `Clone`（批842）：三个字段都是值语义、客户端无共享可变状态，预取线程持有
+/// 独立副本即可与主循环并行合成，不需要锁或引用计数。
+#[derive(Clone)]
 pub(crate) struct Rr3TtsClient {
     base_url: String,
     model: String,
