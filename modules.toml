@@ -1,5 +1,5 @@
 # modules 管理仓清单（ADR-0032 裁定 1 / ADR-0034 裁定 4）
-# 本文件声明六个模块叶与一个共享库叶（rr3-sdk）的落点与远端；revision 由伞仓 rock3.lock 持有。
+# 本文件声明六个模块叶与一个共享库叶（rr3-sdk）的落点与远端；revision 由父仓 gitlink 钉住。
 # 叶子一律克隆到固定路径 modules/<名>/，Rust path 依赖（../../base/...）不改。
 schema = 1
 
@@ -11,41 +11,41 @@ kind = "manager"
 name = "rr3-act"
 path = "rr3-act"
 url = "git@atomgit.com:rockrobot3/rr3-act.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [leaf.brain]
 name = "rr3-brain"
 path = "rr3-brain"
 url = "git@atomgit.com:rockrobot3/rr3-brain.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [leaf.connect]
 name = "rr3-connect"
 path = "rr3-connect"
 url = "git@atomgit.com:rockrobot3/rr3-connect.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [leaf.interact]
 name = "rr3-interact"
 path = "rr3-interact"
 url = "git@atomgit.com:rockrobot3/rr3-interact.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [leaf.power]
 name = "rr3-power"
 path = "rr3-power"
 url = "git@atomgit.com:rockrobot3/rr3-power.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [leaf.sense]
 name = "rr3-sense"
 path = "rr3-sense"
 url = "git@atomgit.com:rockrobot3/rr3-sense.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 # 共享库叶（ADR-0032 P7）：对外 SDK 门面，只重导出能力面，不是可部署模块。
 [leaf.sdk]
 name = "rr3-sdk"
 path = "rr3-sdk"
 url = "git@atomgit.com:rockrobot3/rr3-sdk.git"
-depends = ["base"]
+depends = ["rock3-base"]
