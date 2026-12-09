@@ -1,0 +1,28 @@
+[submodule "rr3-act"]
+	path = rr3-act
+	url = git@atomgit.com:rockrobot3/rr3-act.git
+	branch = dev/hubs-01
+[submodule "rr3-brain"]
+	path = rr3-brain
+	url = git@atomgit.com:rockrobot3/rr3-brain.git
+	branch = dev/hubs-01
+[submodule "rr3-connect"]
+	path = rr3-connect
+	url = git@atomgit.com:rockrobot3/rr3-connect.git
+	branch = dev/hubs-01
+[submodule "rr3-interact"]
+	path = rr3-interact
+	url = git@atomgit.com:rockrobot3/rr3-interact.git
+	branch = dev/hubs-01
+[submodule "rr3-power"]
+	path = rr3-power
+	url = git@atomgit.com:rockrobot3/rr3-power.git
+	branch = dev/hubs-01
+[submodule "rr3-sense"]
+	path = rr3-sense
+	url = git@atomgit.com:rockrobot3/rr3-sense.git
+	branch = dev/hubs-01
+[submodule "rr3-sdk"]
+	path = rr3-sdk
+	url = git@atomgit.com:rockrobot3/rr3-sdk.git
+	branch = dev/hubs-01
