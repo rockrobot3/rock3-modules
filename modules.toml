@@ -1,6 +1,6 @@
 # modules 管理仓清单（ADR-0032 裁定 1 / ADR-0034 裁定 4）
 # 本文件声明六个模块叶与一个共享库叶（rr3-sdk）的落点与远端；revision 由父仓 gitlink 钉住。
-# 叶子一律克隆到固定路径 modules/<名>/，Rust path 依赖（../../base/...）不改。
+# 叶子一律克隆到固定路径 rock3-modules/<名>/，Rust path 依赖（../../rock3-base/...）不改。
 schema = 1
 
 [repo]
