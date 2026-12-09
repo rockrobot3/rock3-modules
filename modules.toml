@@ -10,42 +10,42 @@ kind = "manager"
 [leaf.act]
 name = "rr3-act"
 path = "rr3-act"
-url = "git@atomgit.com:rockrobot/rr3-act.git"
+url = "git@atomgit.com:rockrobot3/rr3-act.git"
 depends = ["contracts", "base"]
 
 [leaf.brain]
 name = "rr3-brain"
 path = "rr3-brain"
-url = "git@atomgit.com:rockrobot/rr3-brain.git"
+url = "git@atomgit.com:rockrobot3/rr3-brain.git"
 depends = ["contracts", "base"]
 
 [leaf.connect]
 name = "rr3-connect"
 path = "rr3-connect"
-url = "git@atomgit.com:rockrobot/rr3-connect.git"
+url = "git@atomgit.com:rockrobot3/rr3-connect.git"
 depends = ["contracts", "base"]
 
 [leaf.interact]
 name = "rr3-interact"
 path = "rr3-interact"
-url = "git@atomgit.com:rockrobot/rr3-interact.git"
+url = "git@atomgit.com:rockrobot3/rr3-interact.git"
 depends = ["contracts", "base"]
 
 [leaf.power]
 name = "rr3-power"
 path = "rr3-power"
-url = "git@atomgit.com:rockrobot/rr3-power.git"
+url = "git@atomgit.com:rockrobot3/rr3-power.git"
 depends = ["contracts", "base"]
 
 [leaf.sense]
 name = "rr3-sense"
 path = "rr3-sense"
-url = "git@atomgit.com:rockrobot/rr3-sense.git"
+url = "git@atomgit.com:rockrobot3/rr3-sense.git"
 depends = ["contracts", "base"]
 
 # 共享库叶（ADR-0032 P7）：对外 SDK 门面，只重导出能力面，不是可部署模块。
 [leaf.sdk]
 name = "rr3-sdk"
 path = "rr3-sdk"
-url = "git@atomgit.com:rockrobot/rr3-sdk.git"
+url = "git@atomgit.com:rockrobot3/rr3-sdk.git"
 depends = ["base"]
