@@ -29,7 +29,7 @@
 把这条门禁与"文案必须点名绝对路径"钉着。所以：**不要为了让门禁放行而把仓内 `module.toml`
 改成绝对路径**（那会把契约工件变成注册输入，等于用仓内夹具去定义生产语义）；绝对 `entry`
 由装机环节写入——磁盘装载与打包时的路径改写今天做到哪一步属实况，见
-[`rock3-docs/status.md`](../rock3-docs/docs-rock/status.md)。
+[`rock3-docs/status.md`](../rock3-docs/docs-closed/status.md)。
 
 **目录里有什么**：六个模块位都已建好，六模块全 Rust 同形——rr3-sense / rr3-act /
 rr3-interact / rr3-power / rr3-connect / rr3-brain（批N32 件四起 rr3-brain 亦 Rust 化，
@@ -58,8 +58,8 @@ brain 的意图规则面）。**没有自报计数的模块也要写这一节**�
 `module.toml` 与 `src/main.rs`，因此不进发布策略/镜像装配集合；发布面判据以
 “带 `src/main.rs` 的 crate”为单元口径。
 **这些入口今天做到哪一步**（只有自述、还是已接总线）属实况，唯一落点
-[`rock3-docs/status.md`](../rock3-docs/docs-rock/status.md)；测试条数只登记在
-[`rock3-docs/process/conventions.md`](../rock3-docs/docs-rock/process/conventions.md) §2，本文件都不抄。
+[`rock3-docs/status.md`](../rock3-docs/docs-closed/status.md)；测试条数只登记在
+[`rock3-docs/process/conventions.md`](../rock3-docs/docs-closed/process/conventions.md) §2，本文件都不抄。
 
 生成新模块（CWD 必须是仓库根，默认输出目录是相对的 `rock3-modules/`）：
 
